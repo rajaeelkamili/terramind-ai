@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Async, Callout, EmptyState, OriginBadge, Panel } from '../../components/ui'
+import { Async, Callout, EmptyState, OriginBadge, Panel, Mission } from '../../components/ui'
 import { useDatasets, useLayers } from '../../hooks/useApi'
 import { GeoMap, LegendScale, type Basemap } from '../../maps/GeoMap'
 import type { MapLayer } from '../../types/api'
@@ -43,6 +43,7 @@ export default function SatelliteExplorer() {
         </div>
         <div className="row"><div className="seg">{(['satellite', 'dark'] as Basemap[]).map((x) => <button key={x} aria-pressed={basemap === x} onClick={() => setBasemap(x)}>{x}</button>)}</div></div>
       </div>
+      <Mission k="satellite" />
       <Async q={layers} what="layers" h={400} empty={() => rasters.length === 0}>{() => (
         <>
           <Panel style={{ marginBottom: 16 }}>

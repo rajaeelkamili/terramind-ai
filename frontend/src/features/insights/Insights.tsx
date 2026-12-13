@@ -1,7 +1,7 @@
 import { AlertTriangle, Eye, FlaskConical, Gauge, Info } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Async, Callout, OriginBadge, Panel } from '../../components/ui'
+import { Async, Callout, OriginBadge, Panel, Mission } from '../../components/ui'
 import { useInsights } from '../../hooks/useApi'
 import type { Insight } from '../../types/api'
 
@@ -24,6 +24,7 @@ export default function Insights() {
           <p>Each insight is produced by deterministic rules over ingested data and recorded experiments, and shows the exact evidence and source datasets it rests on. No language model writes numbers here; if evidence is missing, the insight is listed as unavailable instead of being guessed.</p>
         </div>
       </div>
+      <Mission k="insights" />
       <Async q={q} what="insights" h={300}>{(d) => {
         const domains = ['all', ...Array.from(new Set(d.insights.map((i) => i.domain)))]
         const list = d.insights.filter((i) => filter === 'all' || i.domain === filter)

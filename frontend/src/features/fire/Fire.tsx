@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react"
 import { Link } from 'react-router-dom'
 import { ColumnBars, LineChart } from '../../charts/charts'
-import { Async, Callout, OriginBadge, Panel, Stat, fmt, prettyRegion } from '../../components/ui'
+import { Async, Callout, OriginBadge, Panel, Stat, fmt, prettyRegion, Mission } from '../../components/ui'
 import { useFire, useFireRegion, useFirms, useRegionsGeo } from '../../hooks/useApi'
 import { GeoMap, type GeoOverlay } from '../../maps/GeoMap'
 
@@ -29,6 +29,7 @@ export default function Fire() {
         </div>
         <div className="row"><OriginBadge origin="observed" /><OriginBadge origin="derived" /></div>
       </div>
+      <Mission k="fire" />
       <Async q={f} what="fire data" h={300}>{(data) => {
         const byDay = Object.entries(data.firms.by_day).sort()
         const regs = Object.entries(data.regions).sort((a, b) => b[1].hdw_percentile_in_record - a[1].hdw_percentile_in_record)

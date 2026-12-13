@@ -1,7 +1,7 @@
 import { CheckCircle2, ExternalLink, KeyRound, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Async, EmptyState, OriginBadge, Panel } from '../../components/ui'
+import { Async, EmptyState, OriginBadge, Panel, Mission } from '../../components/ui'
 import { useDatasets, useProvenance, useSources } from '../../hooks/useApi'
 import type { Dataset, ProvenanceGraph } from '../../types/api'
 
@@ -24,6 +24,7 @@ export default function DataSources() {
           <p>Records are written by the ingestion pipelines at download time: source URL, licence, acquisition and observation time, spatial resolution, CRS, quality checks, processing steps and parent datasets. Synthetic data is labelled as such and never mixed into real analyses.</p>
         </div>
       </div>
+      <Mission k="data" />
       <Panel title="Connectors" subtitle="Open-data services the platform can ingest from" style={{ marginBottom: 16 }}>
         <Async q={sources} what="connectors" h={160}>{(ss) => (
           <div className="grid cols-12">

@@ -4,7 +4,8 @@ import * as maplibregl from 'maplibre-gl'
 import type { LngLatBoundsLike, Map as MLMap } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { DIVERGING_RAMP, HEAT_RAMP } from '../charts/scales'
 
 export type Basemap = 'dark' | 'satellite' | 'none'
 
@@ -17,6 +18,18 @@ export interface GeoOverlay {
   opacity?: number
   selectedId?: string | null
   idProperty?: string
+  /** colour ramp for choropleths: diverging (SPI, anomalies) or single-hue sequential (percentiles) */
+  ramp?: 'diverging' | 'heat'
+}
+
+
+
+/** Shrink panel padding when the map is too small to honour it (fitBounds fails if padding exceeds the canvas). */
+function fitPadding(el: HTMLElement | null, p: number | { top: number; bottom: number; left: number; right: number }) {
+  if (typeof p === 'number' || !el) return p
+  const w = el.clientWidth, h = el.clientHeight
+  const kx = Math.min(1, (w * 0.7) / (p.left + p.right || 1)), ky = Math.min(1, (h * 0.7) / (p.top + p.bottom || 1))
+  return { left: p.left * kx, right: p.right * kx, top: p.top * ky, bottom: p.bottom * ky }
 }
 
 // Resolve the worker through Vite so it loads in dev and in the production bundle.
@@ -37,14 +50,15 @@ const BASEMAPS: Record<Exclude<Basemap, 'none'>, { tiles: string[]; attribution:
 
 export const MOROCCO_BOUNDS: LngLatBoundsLike = [[-17.5, 20.5], [-0.8, 36.2]]
 
-function choroplethColor(property: string): any {
-  return ['case', ['==', ['get', property], null], 'rgba(0,0,0,0)',
-    ['interpolate', ['linear'], ['get', property], -2, '#c8743a', -1, '#8a5a3c', 0, '#3b4757', 1, '#2a6db0', 2, '#338ced']]
+function choroplethColor(property: string, ramp: 'diverging' | 'heat' = 'diverging'): any {
+  const stops = ramp === 'heat' ? HEAT_RAMP.flatMap(([t, c]) => [t * 100, c]) : DIVERGING_RAMP.flatMap(([t, c]) => [-2 + t * 4, c])
+  return ['case', ['==', ['get', property], null], 'rgba(0,0,0,0)', ['interpolate', ['linear'], ['get', property], ...stops]]
 }
 
 export function GeoMap({
-  basemap = 'dark', rasters = [], overlays = [], bounds = MOROCCO_BOUNDS, onClick, onFeatureClick, labels = true, interactive = true, className,
+  basemap = 'dark', rasters = [], overlays = [], bounds = MOROCCO_BOUNDS, onClick, onFeatureClick, labels = true, interactive = true, className, tooltip, padding = 30,
 }: {
+  tooltip?: (overlayId: string, props: Record<string, any>) => ReactNode | null; padding?: number | { top: number; bottom: number; left: number; right: number }
   basemap?: Basemap; rasters?: RasterOverlay[]; overlays?: GeoOverlay[]; bounds?: LngLatBoundsLike; onClick?: (lon: number, lat: number) => void
   onFeatureClick?: (overlayId: string, props: Record<string, any>, lngLat: [number, number]) => void; labels?: boolean; interactive?: boolean; className?: string
 }) {
@@ -52,8 +66,9 @@ export function GeoMap({
   const map = useRef<MLMap | null>(null)
   const [ready, setReady] = useState(false)
   const [cursor, setCursor] = useState<[number, number] | null>(null)
-  const handlers = useRef({ onClick, onFeatureClick })
-  handlers.current = { onClick, onFeatureClick }
+  const [hover, setHover] = useState<{ x: number; y: number; id: string; props: Record<string, any> } | null>(null)
+  const handlers = useRef({ onClick, onFeatureClick, tooltip })
+  handlers.current = { onClick, onFeatureClick, tooltip }
 
   // init
   useEffect(() => {
@@ -61,13 +76,22 @@ export function GeoMap({
     const m = new maplibregl.Map({
       container: el.current,
       style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#081321' } }] },
-      bounds, fitBoundsOptions: { padding: 24 }, attributionControl: { compact: true }, interactive,
+      bounds, fitBoundsOptions: { padding: fitPadding(el.current, padding) }, attributionControl: { compact: true }, interactive,
       maxZoom: 16, minZoom: 3,
     })
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top-right')
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
     m.on('load', () => setReady(true))
-    m.on('mousemove', (e) => setCursor([e.lngLat.lng, e.lngLat.lat]))
+    m.on('mousemove', (e) => {
+      setCursor([e.lngLat.lng, e.lngLat.lat])
+      const f = m.queryRenderedFeatures(e.point).find((x) => x.layer.id.startsWith('ov-') && /-(fill|pts)$/.test(x.layer.id))
+      m.getCanvas().style.cursor = f ? 'pointer' : ''
+      const ovId = f ? f.layer.id.replace(/^ov-/, '').replace(/-(fill|pts)$/, '') : ''
+      // hover outline: every polygon overlay keeps a "-hov" line layer filtered to the hovered feature
+      for (const l of m.getStyle().layers) if (l.id.endsWith('-hov')) m.setFilter(l.id, ['==', ['get', (l.metadata as any)?.idp ?? 'region_id'], f && l.id === `ov-${ovId}-hov` ? (f.properties as any)[(l.metadata as any)?.idp ?? 'region_id'] ?? '' : '__none__'])
+      setHover(f && handlers.current.tooltip ? { x: e.point.x, y: e.point.y, id: ovId, props: f.properties as any } : null)
+    })
+    m.on('mouseout', () => { setCursor(null); setHover(null) })
     m.on('click', (e) => {
       const feats = m.queryRenderedFeatures(e.point).filter((f) => f.layer.id.startsWith('ov-') && !f.layer.id.endsWith('-line'))
       if (feats.length && handlers.current.onFeatureClick) {
@@ -129,7 +153,7 @@ export function GeoMap({
     const wanted = new Set(overlays.map((o) => `ov-${o.id}`))
     for (const l of [...m.getStyle().layers]) {
       if (l.id.startsWith('ov-')) {
-        const base = l.id.replace(/-(fill|line|pts|sel)$/, '')
+        const base = l.id.replace(/-(fill|line|pts|sel|hov)$/, '')
         if (!wanted.has(base)) m.removeLayer(l.id)
       }
     }
@@ -142,20 +166,21 @@ export function GeoMap({
       const idp = o.idProperty ?? 'region_id'
       if (o.kind === 'choropleth' || o.kind === 'outline') {
         if (!m.getLayer(`${id}-fill`))
-          m.addLayer({ id: `${id}-fill`, type: 'fill', source: id, paint: { 'fill-color': o.kind === 'choropleth' ? choroplethColor(o.property!) : 'rgba(24,198,176,0.02)', 'fill-opacity': o.opacity ?? 0.6 } }, m.getLayer('labels') ? 'labels' : undefined)
+          m.addLayer({ id: `${id}-fill`, type: 'fill', source: id, paint: { 'fill-color': o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(24,198,176,0.02)', 'fill-opacity': o.opacity ?? 0.6 } }, m.getLayer('labels') ? 'labels' : undefined)
         else {
-          m.setPaintProperty(`${id}-fill`, 'fill-color', o.kind === 'choropleth' ? choroplethColor(o.property!) : 'rgba(24,198,176,0.02)')
+          m.setPaintProperty(`${id}-fill`, 'fill-color', o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(24,198,176,0.02)')
           m.setPaintProperty(`${id}-fill`, 'fill-opacity', o.opacity ?? 0.6)
         }
         if (!m.getLayer(`${id}-line`)) m.addLayer({ id: `${id}-line`, type: 'line', source: id, paint: { 'line-color': 'rgba(148,169,188,0.45)', 'line-width': 0.8 } })
-        if (!m.getLayer(`${id}-sel`)) m.addLayer({ id: `${id}-sel`, type: 'line', source: id, paint: { 'line-color': '#18c6b0', 'line-width': 2.2 }, filter: ['==', ['get', idp], ''] })
+        if (!m.getLayer(`${id}-hov`)) m.addLayer({ id: `${id}-hov`, type: 'line', source: id, metadata: { idp }, paint: { 'line-color': '#eaf2f8', 'line-width': 1.4, 'line-opacity': 0.8 }, filter: ['==', ['get', idp], '__none__'] })
+        if (!m.getLayer(`${id}-sel`)) m.addLayer({ id: `${id}-sel`, type: 'line', source: id, paint: { 'line-color': '#18c6b0', 'line-width': 2.6, 'line-blur': 0.4 }, filter: ['==', ['get', idp], ''] })
         m.setFilter(`${id}-sel`, ['==', ['get', idp], o.selectedId ?? ''])
       } else if (o.kind === 'points') {
         if (!m.getLayer(`${id}-pts`))
           m.addLayer({
             id: `${id}-pts`, type: 'circle', source: id,
             paint: {
-              'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 2.6, 9, 5],
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['+', 2.2, ['min', 3, ['/', ['coalesce', ['get', 'frp'], 0], 15]]], 9, ['+', 4, ['min', 6, ['/', ['coalesce', ['get', 'frp'], 0], 8]]]],
               'circle-color': '#f5b942', 'circle-stroke-color': '#07111f', 'circle-stroke-width': 1, 'circle-opacity': o.opacity ?? 0.95,
             },
           })
@@ -168,13 +193,14 @@ export function GeoMap({
   // bounds changes
   const bkey = JSON.stringify(bounds)
   useEffect(() => {
-    if (map.current && ready) map.current.fitBounds(bounds, { padding: 30, duration: 900 })
+    if (map.current && ready) map.current.fitBounds(bounds, { padding: fitPadding(el.current, padding), duration: 900 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bkey, ready])
 
   return (
     <div className={className ?? 'map-root'}>
       <div ref={el} style={{ position: 'absolute', inset: 0 }} aria-label="Interactive map" role="region" />
+      {hover && tooltip && (() => { const c = tooltip(hover.id, hover.props); return c ? <div className="tooltip map-tip" style={{ left: hover.x, top: hover.y }}>{c}</div> : null })()}
       {cursor && <div className="coord-readout">{cursor[1].toFixed(4)}°N {Math.abs(cursor[0]).toFixed(4)}°{cursor[0] < 0 ? 'W' : 'E'}</div>}
     </div>
   )
