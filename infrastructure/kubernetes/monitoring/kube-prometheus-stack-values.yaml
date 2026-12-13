@@ -1,0 +1,29 @@
+# Prometheus + Grafana on Kubernetes, reusing the TerraMind dashboard and alert rules.
+#   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+#   helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+#     -n monitoring --create-namespace -f infrastructure/kubernetes/monitoring/kube-prometheus-stack-values.yaml
+#   kubectl -n monitoring create configmap terramind-dashboard \
+#     --from-file=infrastructure/monitoring/grafana/dashboards/terramind-platform.json
+#   kubectl -n monitoring label configmap terramind-dashboard grafana_dashboard=1
+grafana:
+  admin:
+    existingSecret: grafana-admin # create it yourself; no password in this file
+    userKey: admin-user
+    passwordKey: admin-password
+  sidecar:
+    dashboards: { enabled: true, label: grafana_dashboard }
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    additionalScrapeConfigs:
+      - job_name: terramind-pods
+        kubernetes_sd_configs: [{ role: pod, namespaces: { names: [terramind] } }]
+        relabel_configs:
+          - { source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape], action: keep, regex: "true" }
+          - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+            target_label: __address__
+          - { source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path], action: replace, target_label: __metrics_path__, regex: (.+) }
+          - { source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name], target_label: job }

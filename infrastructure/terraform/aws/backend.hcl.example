@@ -1,0 +1,6 @@
+# Remote Terraform state. Create the bucket once (versioning + encryption on) before `terraform init`.
+bucket       = "CHANGE-ME-terramind-tfstate"
+key          = "terramind/staging/terraform.tfstate"
+region       = "eu-west-3"
+encrypt      = true
+use_lockfile = true

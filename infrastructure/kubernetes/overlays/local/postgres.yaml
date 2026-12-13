@@ -1,0 +1,52 @@
+# Local cluster only: PostGIS inside the cluster. On AWS the database is Amazon RDS (see Terraform).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: postgres }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: postgres, app.kubernetes.io/part-of: terramind }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: postgis/postgis:16-3.4
+          env:
+            - { name: POSTGRES_USER, value: terramind }
+            - { name: POSTGRES_DB, value: terramind }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: terramind-secrets, key: POSTGRES_PASSWORD } } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432, name: postgres }]
+          readinessProbe: { exec: { command: ["pg_isready", "-U", "terramind", "-d", "terramind"] }, periodSeconds: 5 }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          volumeMounts: [{ name: pgdata, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: pgdata }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 5Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: { app.kubernetes.io/name: postgres }
+  ports: [{ port: 5432, targetPort: postgres, name: postgres }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-app
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: postgres } }
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/part-of: terramind } } }]
+      ports: [{ port: 5432 }]

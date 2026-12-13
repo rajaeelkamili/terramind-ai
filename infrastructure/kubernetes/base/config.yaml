@@ -1,0 +1,33 @@
+# Non-secret settings. Secrets (TM_SECRET_KEY, TM_ADMIN_PASSWORD, TM_DATABASE_URL, ...) live in the
+# "terramind-secrets" Secret, which is never committed: see infrastructure/kubernetes/README.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: terramind-config
+data:
+  TM_ENV: production
+  TM_LOG_LEVEL: INFO
+  TM_DATA_MODE: real
+  TM_ADMIN_EMAIL: admin@terramind.local
+  TM_CORS_ORIGINS: http://localhost:8080
+  TM_REDIS_URL: redis://redis:6379/0
+  TM_DATA_DIR: /srv/terramind/data
+  TM_ARTIFACTS_DIR: /srv/terramind/artifacts
+  TM_RUN_JOBS_INLINE: "false"
+  GIT_PYTHON_REFRESH: quiet
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: terramind-app
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: terramind-data
+spec:
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 20Gi

@@ -1,0 +1,64 @@
+/* TerraMind design tokens — "Earth Observation Intelligence Center".
+   Categorical series colours validated with the dataviz validator against --surface-1 (#101E30):
+   lightness band, chroma, CVD separation, normal-vision floor, contrast — all PASS. */
+:root {
+  color-scheme: dark;
+  /* surfaces */
+  --bg-0: #07111f;
+  --bg-1: #0b1728;
+  --surface-1: #101e30;
+  --surface-2: #17283a;
+  --surface-3: #1e3348;
+  --line-1: rgba(148, 169, 188, 0.12);
+  --line-2: rgba(148, 169, 188, 0.22);
+  --grid: rgba(148, 169, 188, 0.08);
+
+  /* text */
+  --text-1: #eaf2f8;
+  --text-2: #94a9bc;
+  --text-3: #64798c;
+
+  /* brand / UI accents (not data series) */
+  --accent: #18c6b0;
+  --accent-soft: rgba(24, 198, 176, 0.14);
+  --cyan: #38bdf8;
+
+  /* data series — modality identity (fixed order, never cycled) */
+  --series-1: #338ced; /* satellite */
+  --series-2: #e76624; /* meteorological */
+  --series-3: #00a888; /* geospatial */
+  --series-4: #9887ef; /* historical */
+  --series-5: #d28e05;
+  --series-6: #e24d8b;
+
+  /* status — reserved, always with icon + label */
+  --good: #76d7a5;
+  --warning: #f5b942;
+  --critical: #ef6461;
+  --info: #38bdf8;
+
+  /* origin semantics */
+  --origin-observed: #38bdf8;
+  --origin-derived: #18c6b0;
+  --origin-model: #c3a6ff;
+  --origin-synthetic: #f5b942;
+
+  /* diverging (SPI / trend): warm-dry ↔ neutral ↔ cool-wet */
+  --div-neg: #c8743a;
+  --div-mid: #3b4757;
+  --div-pos: #338ced;
+
+  /* type */
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'IBM Plex Sans', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --r-1: 4px;
+  --r-2: 8px;
+  --r-3: 12px;
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.28);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --sidebar-w: 248px;
+  --sidebar-w-collapsed: 68px;
+  --topbar-h: 60px;
+}

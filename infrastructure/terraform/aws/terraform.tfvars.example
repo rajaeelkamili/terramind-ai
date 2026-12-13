@@ -1,0 +1,6 @@
+region             = "eu-west-3"
+environment        = "staging"
+node_min           = 2
+node_max           = 4
+create_jenkins     = true
+cluster_admin_arns = ["arn:aws:iam::123456789012:role/CHANGE-ME-admin-role"]

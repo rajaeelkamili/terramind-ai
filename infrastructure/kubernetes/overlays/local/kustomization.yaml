@@ -1,0 +1,32 @@
+# Single-node local cluster (Docker Desktop Kubernetes, kind, minikube) using locally built images.
+#   docker compose build backend frontend
+#   kubectl apply -k infrastructure/kubernetes/overlays/local
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: terramind
+resources:
+  - ../../base
+  - postgres.yaml
+images:
+  - { name: terramind/backend, newTag: local }
+  - { name: terramind/frontend, newTag: local }
+patches:
+  - target: { kind: PersistentVolumeClaim, name: terramind-data }
+    patch: |
+      - { op: replace, path: /spec/accessModes, value: [ReadWriteOnce] }
+  - target: { kind: Deployment, name: backend }
+    patch: |
+      - { op: replace, path: /spec/replicas, value: 1 }
+  - target: { kind: HorizontalPodAutoscaler, name: backend }
+    patch: |
+      - { op: replace, path: /spec/minReplicas, value: 1 }
+      - { op: replace, path: /spec/maxReplicas, value: 2 }
+  - target: { kind: PodDisruptionBudget, name: backend }
+    patch: |
+      - { op: replace, path: /spec/minAvailable, value: 0 }
+  - target: { kind: Deployment, name: frontend }
+    patch: |
+      - { op: replace, path: /spec/replicas, value: 1 }
+  - target: { kind: ConfigMap, name: terramind-config }
+    patch: |
+      - { op: replace, path: /data/TM_ENV, value: development }

@@ -1,0 +1,128 @@
+# Database migrations run once per release in this Job, not in every API replica.
+# The pipeline deletes the previous Job before applying (Jobs are immutable).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: migrate, app.kubernetes.io/part-of: terramind }
+    spec:
+      restartPolicy: Never
+      serviceAccountName: terramind-app
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: migrate
+          image: terramind/backend
+          command: ["alembic", "-c", "database/alembic.ini", "upgrade", "head"]
+          envFrom: [{ configMapRef: { name: terramind-config } }, { secretRef: { name: terramind-secrets } }]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 2
+  strategy: { type: RollingUpdate, rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  selector:
+    matchLabels: { app.kubernetes.io/name: backend }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: backend, app.kubernetes.io/part-of: terramind }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8000", prometheus.io/path: /metrics }
+    spec:
+      serviceAccountName: terramind-app
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: backend
+          image: terramind/backend
+          command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--app-dir", "backend"]
+          ports: [{ containerPort: 8000, name: http }]
+          envFrom: [{ configMapRef: { name: terramind-config } }, { secretRef: { name: terramind-secrets } }]
+          readinessProbe: { httpGet: { path: /api/v1/health, port: http }, periodSeconds: 10, timeoutSeconds: 5 }
+          livenessProbe: { httpGet: { path: /api/v1/health, port: http }, periodSeconds: 20, timeoutSeconds: 5, failureThreshold: 5 }
+          startupProbe: { httpGet: { path: /api/v1/health, port: http }, periodSeconds: 5, failureThreshold: 36 }
+          resources:
+            requests: { cpu: 250m, memory: 768Mi }
+            limits: { memory: 2Gi }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: data, mountPath: /srv/terramind/data, subPath: data }
+            - { name: data, mountPath: /srv/terramind/artifacts, subPath: artifacts }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: terramind-data }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector: { app.kubernetes.io/name: backend }
+  ports: [{ port: 8000, targetPort: http, name: http }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: backend }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: backend
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: backend }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: worker }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: worker, app.kubernetes.io/part-of: terramind }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "9101", prometheus.io/path: /metrics }
+    spec:
+      serviceAccountName: terramind-app
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: worker
+          image: terramind/backend
+          command: ["python", "-m", "app.worker"]
+          workingDir: /app/backend
+          ports: [{ containerPort: 9101, name: metrics }]
+          envFrom: [{ configMapRef: { name: terramind-config } }, { secretRef: { name: terramind-secrets } }]
+          livenessProbe:
+            exec:
+              command: ["python", "-c", "import os,time; p='/tmp/worker_heartbeat'; exit(0 if os.path.exists(p) and time.time()-os.path.getmtime(p)<60 else 1)"]
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { memory: 4Gi }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: data, mountPath: /srv/terramind/data, subPath: data }
+            - { name: data, mountPath: /srv/terramind/artifacts, subPath: artifacts }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: terramind-data }

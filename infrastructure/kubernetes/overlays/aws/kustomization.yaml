@@ -1,0 +1,13 @@
+# AWS (EKS) staging. Images, the EFS id and the database come from Terraform outputs; the Jenkins
+# pipeline writes a small kustomization on top of this one with the release image tags.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: terramind
+resources:
+  - ../../base
+  - storage.yaml
+  - ingress.yaml
+patches:
+  - target: { kind: PersistentVolumeClaim, name: terramind-data }
+    patch: |
+      - { op: add, path: /spec/storageClassName, value: terramind-efs }
