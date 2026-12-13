@@ -1,0 +1,48 @@
+# Default deny inbound; then allow only the paths the application needs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend-from-anywhere
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: frontend } }
+  ingress: [{ ports: [{ port: 80 }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-from-frontend-and-monitoring
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: backend } }
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: frontend } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [{ port: 8000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: worker-metrics-from-monitoring
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: worker } }
+  ingress:
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } } }]
+      ports: [{ port: 9101 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-from-app
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: redis } }
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/part-of: terramind } } }]
+      ports: [{ port: 6379 }]

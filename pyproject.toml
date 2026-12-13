@@ -1,0 +1,35 @@
+[project]
+name = "terramind-ai"
+version = "0.1.0"
+description = "TerraMind AI — Multimodal Environmental Risk Intelligence Platform (Morocco)"
+requires-python = ">=3.11"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["frontend", ".venv", "data", "artifacts", "database/migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+ignore = [
+  "S101",   # asserts are used in tests
+  "S311",   # pseudo-random generators are used for seeded science, not crypto
+  "B008",   # FastAPI Depends() in defaults is idiomatic
+  "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S", "B"]
+"tests/**" = ["S", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "backend/tests"]
+pythonpath = [".", "backend"]
+addopts = "-q --strict-markers"
+markers = [
+  "network: test needs internet access to public data APIs (skipped in CI by default)",
+  "slow: slower tests (model training)",
+]
+filterwarnings = ["ignore::DeprecationWarning"]

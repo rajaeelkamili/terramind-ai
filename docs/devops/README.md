@@ -1,0 +1,113 @@
+# Running, testing and operating TerraMind AI
+
+## 1. Docker (full stack)
+
+```bash
+cp .env.example .env        # then set TM_SECRET_KEY, TM_ADMIN_PASSWORD, POSTGRES_PASSWORD, GRAFANA_ADMIN_PASSWORD
+docker compose up -d --build
+docker compose ps           # all services should become "healthy"
+```
+
+| Service | URL (bound to 127.0.0.1) | Notes |
+|---|---|---|
+| frontend (nginx) | http://localhost:8080 | proxies `/api` to the backend |
+| backend (FastAPI) | http://localhost:8000/api/docs | runs `alembic upgrade head` on start |
+| worker | — (metrics on :9101 inside the network) | consumes the job queue |
+| postgres (PostGIS 16-3.4) | internal | volume `pgdata` |
+| redis | internal | shared rate-limit store |
+| mlflow | http://localhost:5000 | experiment runs are mirrored here |
+| prometheus | http://localhost:9090 | scrapes API + worker; platform alerts in `alerts.yml` |
+| grafana | http://localhost:3000 | dashboard "TerraMind AI — Platform health" is provisioned |
+
+`./data` and `./artifacts` are bind-mounted, so data downloaded outside Docker is reused.
+Populate data from inside the stack with `docker compose exec backend python scripts/bootstrap.py --mode real`
+or submit ingestion jobs from the *Model Laboratory* page (analyst role).
+
+Images: `infrastructure/docker/backend.Dockerfile` (Python 3.12-slim; rasterio/shapely/pyproj wheels bundle
+GDAL/GEOS/PROJ; set `WITH_TORCH=true` to include PyTorch for the neural fusion models) and
+`frontend.Dockerfile` (Node 24 build → nginx). Containers run as a non-root user.
+
+## 2. Local development (no Docker)
+
+Requires Python 3.12 and Node 24.
+
+```bash
+python -m venv .venv && . .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r backend/requirements-dev.txt
+pip install -r backend/requirements-ml.txt --index-url https://download.pytorch.org/whl/cpu   # optional
+cd frontend && npm ci && cd ..
+python scripts/bootstrap.py --mode real               # or --mode demo (offline, synthetic)
+cd backend && python -m uvicorn app.main:create_app --factory --port 8000 --reload
+cd frontend && npm run dev                            # http://localhost:5173
+```
+
+Without `TM_DATABASE_URL` the API uses SQLite (`data/terramind.db`) and runs jobs in-process
+(`TM_RUN_JOBS_INLINE=true`). On Windows, keep the virtualenv on a short path: GDAL DLLs inside very long
+paths fail to load.
+
+### Pipeline commands
+
+```bash
+python -m data_engineering.pipelines.regional            # boundaries, NASA POWER climate 1991–now, FIRMS 7-day
+python -m ai_engine.analyses drought|fire|forecast|land|all
+python -m data_engineering.pipelines.flood_event --area iriqui_2024 [--only historical sentinel1 ...]
+python -m ai_engine.flood.experiment --area iriqui_2024 [--folds 5] [--quick]
+python -m data_engineering.pipelines.vegetation --area draa_zagora
+```
+
+## 3. Tests
+
+```bash
+ruff check .
+pytest                      # data/AI unit tests + API tests (isolated temp DB, synthetic fixtures)
+TM_RUN_NETWORK_TESTS=1 pytest -m network   # optional live checks against public APIs
+cd frontend && npm run lint && npx tsc -b && npx vitest run && npm run build
+```
+
+API tests never hit the network and never use real data folders: `backend/tests/conftest.py` points the
+app at a temporary directory with a synthetic flood stack.
+
+## 4. CI/CD (`.github/workflows`)
+
+* `ci.yml` – ruff, pytest with coverage, migrations up/down/up and an API smoke test against a PostGIS
+  service container, frontend lint/typecheck/tests/build, `pip-audit`, `npm audit`, gitleaks secret scan,
+  Docker image builds (not pushed). SonarQube runs only when the repository variable `SONAR_ENABLED=true`
+  and secrets `SONAR_TOKEN`/`SONAR_HOST_URL` exist.
+* `deploy-staging.yml` – **manual only** (`workflow_dispatch`, must type `deploy`), requires the
+  `STAGING_ENABLED` variable, a protected `staging` environment and `STAGING_*` secrets. Nothing deploys automatically.
+
+## 5. Jenkins on AWS, Kubernetes and Terraform
+
+The DevOps stack: **GitHub** (source and Actions CI) · **Jenkins** on AWS EC2 (CI/CD and deployment) ·
+**SonarQube** (code quality gate) · **Docker** (images) · **Kubernetes** on Amazon EKS (runtime) ·
+**Terraform** (AWS infrastructure) · **Prometheus + Grafana** (monitoring).
+
+```
+GitHub ──push──▶ GitHub Actions (lint, tests, security, Terraform validate, manifest checks, image build)
+   │
+   └──webhook──▶ Jenkins (EC2, private subnet, SSM access only)
+                   lint · tests · SonarQube quality gate · pip-audit / npm audit / gitleaks · docker build
+                   main + DEPLOY_STAGING + manual approval ─▶ push to ECR ─▶ kubectl apply -k (EKS)
+Terraform (infrastructure/terraform/aws): VPC · EKS · ECR · RDS PostgreSQL 16 · EFS · S3 · Jenkins EC2 + IAM
+Kubernetes (infrastructure/kubernetes): API + HPA, worker, front end, Redis, migration Job, network policies
+Monitoring: kube-prometheus-stack (Prometheus + Grafana) scraping the API and worker metrics
+```
+
+| Piece | Location | Notes |
+|---|---|---|
+| Jenkins pipeline | [`Jenkinsfile`](../../Jenkinsfile) | AWS access from the EC2 instance role (no stored AWS keys); deployment only on `main`, only when `DEPLOY_STAGING` is ticked, and only after a person clicks **Deploy**; `terraform plan` optional, **apply is never automated** |
+| AWS infrastructure | [`infrastructure/terraform/aws`](../../infrastructure/terraform/aws) | remote S3 state; RDS password generated into Secrets Manager (not in state); encrypted storage everywhere; S3 public access blocked; ECR scan on push and immutable tags; Jenkins with no inbound ports and IMDSv2; Jenkins may only edit the `terramind` namespace |
+| Kubernetes | [`infrastructure/kubernetes`](../../infrastructure/kubernetes/README.md) | `overlays/local` (Docker Desktop, kind, minikube) and `overlays/aws` (EKS, EFS, internal ALB); non-root containers, probes, resource limits, PodDisruptionBudget, default-deny network policies |
+| Monitoring on Kubernetes | `infrastructure/kubernetes/monitoring` | Helm values for kube-prometheus-stack; Grafana admin password from an existing Secret |
+| SonarQube | `sonar-project.properties` | used by Jenkins (`SONAR_ENABLED=true` + server "sonarqube") and by GitHub Actions (`vars.SONAR_ENABLED`) |
+
+Cost warning: applying the Terraform creates billable AWS resources (EKS control plane, NAT gateway,
+RDS, EFS, EC2). Nothing in this repository applies it automatically.
+
+## 6. Production checklist
+
+* Set `TM_ENV=production`; the API refuses to start with the development secret key or default admin password.
+* Strong `TM_SECRET_KEY` (`python -c "import secrets; print(secrets.token_urlsafe(48))"`), restrict `TM_CORS_ORIGINS`.
+* Terminate TLS in front of nginx; keep ports bound to localhost or a private network.
+* Move `data/` and `artifacts/` to durable storage (object storage / network volume) and back up PostgreSQL.
+* Schedule `firms_refresh` and `regional_ingest` jobs (e.g. cron calling `POST /api/v1/jobs` with an analyst token).
