@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, CircleAlert, Play, Satellite, Waves } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Bars, Calibration } from '../../charts/charts'
-import { Async, Callout, EmptyState, ErrorState, MODALITY_COLOR, ModalityTag, OriginBadge, Panel, Stat, fmt } from '../../components/ui'
+import { Async, Callout, EmptyState, ErrorState, MODALITY_COLOR, ModalityTag, OriginBadge, Panel, Stat, fmt, Mission } from '../../components/ui'
 import { useAuth, useFloodAreas, useFloodManifest, useFloodReport, useLayers } from '../../hooks/useApi'
 import { GeoMap, LegendScale, type Basemap } from '../../maps/GeoMap'
 import { ApiError, api, post } from '../../services/api'
@@ -39,6 +39,7 @@ export default function Flood() {
           <OriginBadge origin={area.origin === 'real' ? 'observed' : 'synthetic'} />
         </div>
       </div>
+      <Mission k="flood" />
 
       <div className="grid cols-12" style={{ marginBottom: 16 }}>
         <div className="span-3"><Stat label="Observed water after event" value={fmt(steps.post_event_water?.water_area_km2, 1)} unit="km²" accent="var(--series-1)" meta={<><OriginBadge origin="derived" /><span className="faint">Sentinel-2 MNDWI</span></>} /></div>

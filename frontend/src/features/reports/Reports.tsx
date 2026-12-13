@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileText, Printer } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Async, EmptyState, OriginBadge, Panel, Spinner, prettyRegion } from '../../components/ui'
+import { Async, EmptyState, OriginBadge, Panel, Spinner, prettyRegion, Mission } from '../../components/ui'
 import { useAuth, useFloodAreas, useJobs, useRegions, useReports } from '../../hooks/useApi'
 import { ApiError, api, post } from '../../services/api'
 import type { Report } from '../../types/api'
@@ -23,6 +23,7 @@ export default function Reports() {
           <p>Reports are assembled from stored analyses and experiment results, section by section, each tagged with its evidence type. They can be printed or saved as PDF from the browser.</p>
         </div>
       </div>
+      <Mission k="reports" />
       <div className="grid cols-12">
         <Panel className="span-4" title="New report"><ReportForm onCreated={setOpenId} /></Panel>
         <Panel className="span-8" title="Saved reports">

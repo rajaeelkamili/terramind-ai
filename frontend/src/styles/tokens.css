@@ -48,6 +48,22 @@
   --div-mid: #3b4757;
   --div-pos: #338ced;
 
+  /* domain identity — UI accents only (icons, rails, active states), never data encodings */
+  --dom-flood: #4fb3f6;
+  --dom-fire: #f08a4b;
+  --dom-drought: #d9a441;
+  --dom-land: #5cc98a;
+  --dom-science: #b9a3ff;
+  --dom-platform: #94a9bc;
+  --dom-explore: #18c6b0;
+  --heat: #d0621f; /* mid-step of the sequential heat ramp (charts/scales.ts) */
+
+  /* elevation & glass */
+  --glass-bg: rgba(10, 21, 36, 0.78);
+  --glass-line: rgba(148, 169, 188, 0.16);
+  --glow-accent: 0 0 0 1px rgba(24, 198, 176, 0.35), 0 0 24px rgba(24, 198, 176, 0.12);
+  --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 48px rgba(0, 0, 0, 0.45);
+
   /* type */
   --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
   --font-display: 'Space Grotesk', 'IBM Plex Sans', sans-serif;

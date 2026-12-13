@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LogIn, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { useI18n } from '../../app/i18n'
-import { Callout, Panel } from '../../components/ui'
+import { Callout, Panel, Mission } from '../../components/ui'
 import { useAuth, useHealth } from '../../hooks/useApi'
 import { ApiError, auth, post } from '../../services/api'
 import type { Token } from '../../types/api'
@@ -21,6 +21,7 @@ export default function Settings() {
   return (
     <div className="page">
       <div className="hero"><div><div className="eyebrow">Settings</div><h2>Account, language and data mode</h2></div></div>
+      <Mission k="settings" />
       <div className="grid cols-12">
         <Panel className="span-6" title="Account">
           {user ? (

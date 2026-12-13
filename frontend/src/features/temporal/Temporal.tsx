@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ColumnBars, LineChart } from '../../charts/charts'
-import { Async, Callout, OriginBadge, Panel, prettyRegion } from '../../components/ui'
+import { Async, Callout, OriginBadge, Panel, prettyRegion, Mission } from '../../components/ui'
 import { useDroughtRegion, useFireRegion, useRegions } from '../../hooks/useApi'
 
 const RANGES = { '5y': 60, '15y': 180, '30y': 360, all: 10_000 } as const
@@ -31,6 +31,7 @@ export default function Temporal() {
           <div className="seg">{(Object.keys(RANGES) as Range[]).map((k) => <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>{k}</button>)}</div>
         </div>
       </div>
+      <Mission k="temporal" />
       <Async q={d} what="climate series" h={360}>{(r) => {
         const s = (r.series ?? []).slice(-RANGES[range])
         const x = s.map((p) => p.month)

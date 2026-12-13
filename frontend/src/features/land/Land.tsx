@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Bars, LineChart } from '../../charts/charts'
-import { Async, Callout, EmptyState, OriginBadge, Panel, Stat, fmt } from '../../components/ui'
+import { Async, Callout, EmptyState, OriginBadge, Panel, Stat, fmt, Mission } from '../../components/ui'
 import { useLand, useLayers } from '../../hooks/useApi'
 import { GeoMap, LegendScale } from '../../maps/GeoMap'
 
@@ -18,6 +18,7 @@ export default function Land() {
         </div>
         <OriginBadge origin="derived" />
       </div>
+      <Mission k="land" />
       <Async q={land} what="land-degradation analyses" h={300} empty={(d) => d.length === 0}>{(areas) => {
         const a = areas[0]
         const ls = (layers.data ?? []).filter((l) => l.id.startsWith(`land.${a.key}.`))

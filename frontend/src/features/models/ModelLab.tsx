@@ -3,7 +3,7 @@ import { Play } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bars } from '../../charts/charts'
-import { Async, Callout, EmptyState, MaturityBadge, ModalityTag, Panel, fmt } from '../../components/ui'
+import { Async, Callout, EmptyState, MaturityBadge, ModalityTag, Panel, fmt, Mission } from '../../components/ui'
 import { useAuth, useExperiments, useFloodAreas, useFloodReport, useJobKinds, useModels } from '../../hooks/useApi'
 import { ApiError, post } from '../../services/api'
 import type { ModelVersion } from '../../types/api'
@@ -31,6 +31,7 @@ export default function ModelLab() {
           <p>Each model lists its maturity, modalities, training datasets, validation scheme and limitations. Metrics are copied from recorded experiment runs — nothing is typed in by hand.</p>
         </div>
       </div>
+      <Mission k="models" />
       <div className="grid cols-12">
         <Panel className="span-7" title="Model registry">
           <Async q={models} what="models" h={240} empty={(d) => d.length === 0}>{(ms) => (

@@ -1,7 +1,11 @@
+import { useQueries } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { spiColor } from '../../charts/scales'
+import { api } from '../../services/api'
+import type { DroughtRegion } from '../../types/api'
 import { Link } from 'react-router-dom'
 import { Bars, LineChart } from '../../charts/charts'
-import { Async, Callout, OriginBadge, Panel, Stat, fmt, prettyRegion } from '../../components/ui'
+import { Async, Callout, OriginBadge, Panel, Stat, fmt, prettyRegion, Mission } from '../../components/ui'
 import { useDrought, useDroughtRegion, useForecast, useRegionsGeo } from '../../hooks/useApi'
 import { GeoMap, type GeoOverlay } from '../../maps/GeoMap'
 
@@ -36,6 +40,7 @@ export default function Drought() {
         </div>
         <OriginBadge origin="derived" />
       </div>
+      <Mission k="drought" />
       <Async q={d} what="drought indicators" h={300}>{(data) => (
         <>
           <div className="grid cols-12" style={{ marginBottom: 16 }}>
@@ -76,6 +81,12 @@ export default function Drought() {
                 <LineChart x={nat.slice(-240).map((p) => p.month)} zeroLine bands={DRY_WET} height={260} series={[{ key: 'n', label: 'SPI-12 national mean', color: 'var(--series-1)', values: nat.slice(-240).map((p) => p.spi12_mean) }]} />
               )}
             </Panel>
+            <Panel className="span-12" title={`Drought evolution — ${ind === 'spi3' ? 'SPI-3' : 'SPI-12'} by region and month`}
+              subtitle="Hovmöller diagram, last 10 years · regions sorted from driest to wettest current value · hatched = no value (data latency or arid month)"
+              tools={<div className="seg">{(['spi3', 'spi12'] as const).map((k) => <button key={k} aria-pressed={ind === k} onClick={() => setInd(k)}>{k.toUpperCase().replace('SPI', 'SPI-')}</button>)}</div>}
+              foot={<><OriginBadge origin="derived" /><span className="row" style={{ gap: 8 }}><span>−2 dry</span><span className="legend-bar" style={{ width: 160, background: 'linear-gradient(90deg,#c8743a,#8a5a3c 25%,#3b4757 50%,#2a6db0 75%,#338ced)' }} /><span>+2 wet</span></span><span>Click a row to open the region’s history above.</span></>}>
+              <Hovmoller ids={rows.map(([id]) => id)} ind={ind} sel={sel} onSelect={setSel} />
+            </Panel>
             <Panel className="span-7" title="Monthly precipitation forecasting benchmark" subtitle={fc.data ? `${fc.data.task} · temporal hold-out` : ''}
               foot={<span>{fc.data?.interpretation}</span>}>
               <Async q={fc} what="forecast benchmark" h={180}>{(f) => (
@@ -91,6 +102,44 @@ export default function Drought() {
           <div style={{ marginTop: 16 }}><Callout>Drought <em>impact</em> (crop loss, water-supply stress) is not modelled. Agricultural drought needs soil moisture and crop data that are not yet ingested.</Callout></div>
         </>
       )}</Async>
+    </div>
+  )
+}
+
+
+/** Region × month heatmap of SPI on a fixed −2..+2 diverging scale. Data: one /drought/regions/{id} call per region. */
+function Hovmoller({ ids, ind, sel, onSelect }: { ids: string[]; ind: 'spi3' | 'spi12'; sel: string | null; onSelect: (id: string) => void }) {
+  const qs = useQueries({ queries: ids.map((id) => ({ queryKey: ['drought', id], queryFn: () => api<DroughtRegion>(`/drought/regions/${id}`), retry: false })) })
+  const [hover, setHover] = useState<{ id: string; month: string; v: number | null } | null>(null)
+  const loading = qs.some((q) => q.isLoading)
+  const months = (qs.find((q) => q.data?.series)?.data?.series ?? []).slice(-120).map((p) => p.month)
+  if (loading) return <div className="skeleton" style={{ height: 12 * 20 + 20 }} />
+  const years = months.filter((m) => m.endsWith('-01-01')).map((m) => m.slice(0, 4))
+  return (
+    <div>
+      <div className="faint mono" style={{ fontSize: 11.5, height: 18, marginBottom: 6 }}>
+        {hover ? <span><span style={{ color: 'var(--text-1)' }}>{prettyRegion(hover.id)}</span> · {hover.month.slice(0, 7)} · {ind.toUpperCase()} <b style={{ color: 'var(--text-1)', fontWeight: 500 }}>{hover.v === null ? 'no value' : hover.v.toFixed(2)}</b></span> : 'Hover a cell to read its value.'}
+      </div>
+      <div className="hm" onMouseLeave={() => setHover(null)}>
+        {ids.map((id, i) => {
+          const series = (qs[i].data?.series ?? []).slice(-120)
+          const last = [...series].reverse().find((p) => p[ind] !== null)
+          return (
+            <div key={id} className={`hm-row${sel === id ? ' sel' : ''}`}>
+              <button className="nm" onClick={() => onSelect(id)}>{prettyRegion(id)}</button>
+              <div className="hm-cells" role="img" aria-label={`${prettyRegion(id)} monthly ${ind}`}>
+                {series.map((p) => {
+                  const v = p[ind]
+                  return <i key={p.month} className={`hm-cell${v === null ? ' na' : ''}`} style={v === null ? undefined : { background: spiColor(v) }}
+                    onMouseEnter={() => setHover({ id, month: p.month, v })} />
+                })}
+              </div>
+              <span className="mono" style={{ textAlign: 'right', color: 'var(--text-2)' }}>{last ? last[ind]!.toFixed(2) : '—'}</span>
+            </div>
+          )
+        })}
+      </div>
+      <div className="hm-axis"><div /><div>{years.map((y) => <span key={y}>{y}</span>)}</div><div style={{ textAlign: 'right' }}>latest</div></div>
     </div>
   )
 }

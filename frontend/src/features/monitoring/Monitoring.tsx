@@ -1,6 +1,6 @@
 import { CheckCircle2, CircleAlert } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { Async, Callout, Panel, Stat, fmt } from '../../components/ui'
+import { Async, Callout, Panel, Stat, fmt, Mission } from '../../components/ui'
 import { useAuth, useHealth, useSystem } from '../../hooks/useApi'
 import { api } from '../../services/api'
 
@@ -18,6 +18,7 @@ export default function Monitoring() {
           <p>Technical status of the API, database, worker and data freshness. Prometheus metrics are exposed at <span className="mono">/metrics</span>; Grafana dashboards are provisioned in the Docker stack. This page monitors the software, not the environment.</p>
         </div>
       </div>
+      <Mission k="monitoring" />
       <Async q={sys} what="system status" h={300}>{(s) => (
         <div className="grid cols-12">
           <div className="span-3"><Stat label="API status" value={health.data?.status ?? '—'} accent={health.data?.status === 'ok' ? 'var(--good)' : 'var(--warning)'} meta={<span className="faint">v{health.data?.version} · {health.data?.env} · mode {health.data?.data_mode}</span>} /></div>

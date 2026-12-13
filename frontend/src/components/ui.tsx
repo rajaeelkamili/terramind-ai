@@ -1,6 +1,8 @@
 import clsx from 'clsx'
-import { AlertTriangle, Beaker, Cpu, Database, FlaskConical, Info, Inbox, Loader2, Radar, Satellite, ServerCrash, Sigma } from 'lucide-react'
+import { AlertTriangle, Beaker, Compass, Cpu, Layers3, Target, Database, FlaskConical, Info, Inbox, Loader2, Radar, Satellite, ServerCrash, Sigma } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { MISSIONS, type MissionKey } from '../app/missions'
+import { useI18n } from '../app/i18n'
 import { ApiError } from '../services/api'
 import type { Origin } from '../types/api'
 
@@ -166,5 +168,20 @@ export function DataNote({ children }: { children: ReactNode }) {
       <Database style={{ width: 12, height: 12 }} />
       {children}
     </span>
+  )
+}
+
+/** The business function of a page: question answered, decision supported, evidence scope. */
+export function Mission({ k }: { k: MissionKey }) {
+  const { lang } = useI18n()
+  const m = MISSIONS[k]
+  const txt = m[lang] ?? m.en
+  const L = lang === 'fr' ? ['Question traitée', 'Décision appuyée', 'Couverture des preuves'] : ['Question answered', 'Decision supported', 'Evidence scope']
+  return (
+    <section className={clsx('mission', `dom-${m.domain}`)} aria-label="Page purpose">
+      <div><span className="mission-k"><Target />{L[0]}</span><p>{txt.question}</p></div>
+      <div><span className="mission-k"><Compass />{L[1]}</span><p>{txt.decision}</p></div>
+      <div><span className="mission-k"><Layers3 />{L[2]}</span><p>{txt.scope}</p></div>
+    </section>
   )
 }
