@@ -77,6 +77,10 @@ jobs:
   security:
     name: Dependency & secret checks
     runs-on: ubuntu-latest
+    # gitleaks lists a pull request's commits through the API on pull_request events: it needs read access to PRs
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -90,7 +94,9 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Secret scan
         uses: gitleaks/gitleaks-action@v2
-        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        env:
+          GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
+          GITLEAKS_ENABLE_COMMENTS: "false" # findings fail the job; posting PR comments would need write access
 
   sonarqube:
     name: SonarQube (only when configured)
