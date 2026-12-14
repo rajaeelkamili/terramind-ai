@@ -61,7 +61,7 @@ export function Stat({ label, value, unit, meta, accent }: { label: string; valu
   return (
     <div className="stat" style={accent ? ({ '--stat-accent': accent } as React.CSSProperties) : undefined}>
       <div className="label">{label}</div>
-      <div className="value">
+      <div className={clsx('value', typeof value === 'string' && !/^[\s−+-]*[\d.]/.test(value) && 'word')}>
         {value}
         {unit && <small>{unit}</small>}
       </div>

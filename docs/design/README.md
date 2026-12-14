@@ -46,3 +46,15 @@ land — geological strata; science/platform — a graticule.
 
 No decorative chart without served data; descriptive counts say what they count; every figure carries its origin
 badge; missing months stay empty (hatched).
+
+## Critique pass (2026-12-14) — rules added
+
+* **Morocco is the subject.** Every map dims land and sea outside the national outline (ADM1 rings dissolved by edge
+  cancellation) and draws the border as a light halo.
+* **Blocks, not cards.** Panels are ruled sections with a serif title; no rounded white boxes or shadows on the page.
+* **Mastheads.** Each hazard module opens with a 3 px rule in its domain colour and an outlined plate numeral
+  (II flood, III fire, IV drought, V land).
+* **Words are not numbers.** A KPI whose value is a status or an identifier is set in italic serif, smaller.
+* **Provenance is typographic.** Origin and maturity marks are mono small caps with a dotted underline, never tinted pills.
+* **Quiet chrome.** One mono status line instead of pills; underlined search; square monogram.
+* **Nothing empty on screen.** No empty legend/inspection boxes, no "nothing selected" card when a sensible default exists.

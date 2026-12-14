@@ -584,3 +584,75 @@ label.stack, label.field { min-width: 0; }
   .hero h2 { font-size: 30px; }
   .mbar-row { grid-template-columns: minmax(90px, 1fr) 2fr 52px; }
 }
+
+/* ================================================================== critique pass — identity over template */
+/* 1 · panels: ruled editorial blocks, not floating SaaS cards */
+.page .panel { background: transparent; border: 0; border-top: 1px solid var(--line-strong); border-radius: 0; box-shadow: none; }
+.page .panel-head { padding: 12px 0 12px; }
+.page .panel-head h3 { font: 400 22px/1.15 var(--font-display); letter-spacing: 0; }
+.page .panel-head p { font-size: 12px; }
+.page .panel-body { padding: 2px 0 10px; }
+.page .panel-body.flush { padding: 0; }
+.page .panel-foot { padding: 10px 0; }
+@media (min-width: 1201px) { .page .grid.cols-12 { column-gap: 40px; row-gap: 40px; } } .page .grid.cols-12 { row-gap: 34px; }
+.page .panel-body.flush .map-wrap, .page .panel-body.flush > .maplibregl-map { border-radius: 0; }
+/* 2 · topbar: one status line, quiet controls, no pills */
+.status-line { display: inline-flex; align-items: center; gap: 8px; font: 500 10px/1 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-2); white-space: nowrap; }
+.status-line i { width: 6px; height: 6px; border-radius: 50%; background: var(--low); box-shadow: 0 0 0 3px color-mix(in srgb, var(--low) 22%, transparent); }
+.status-line.demo i { background: var(--moderate); } .status-line.bad i { background: var(--critical); }
+.status-line .sep { color: var(--text-3); }
+.topbar .icon-btn { border-color: transparent; }
+.topbar .icon-btn:hover { background: transparent; border-color: var(--line-2); }
+.avatar { border-radius: 2px; background: transparent; color: var(--forest); border: 1px solid var(--forest); font: 400 16px/1 var(--font-display); letter-spacing: 0.02em; }
+.avatar:hover { background: var(--forest); color: var(--ivory); }
+.search input { border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; background: transparent; padding-left: 26px; }
+.search input:focus { box-shadow: none; border-bottom-color: var(--forest); }
+.search > svg { left: 2px; }
+.search kbd { background: transparent; }
+@media (max-width: 1180px) { .status-line .sep, .status-line .sep ~ * { display: none; } }
+/* 3 · navigation: an atlas index, not an admin menu */
+.nav a:hover { background: transparent; }
+.nav a.active { background: transparent; font-weight: 600; }
+.nav a.active::before { left: -10px; top: 50%; bottom: auto; height: 1px; width: 14px; }
+.nav a.active span { border-bottom: 1px solid rgba(242, 239, 230, 0.35); padding-bottom: 1px; }
+/* 4 · provenance marks: typographic, not tinted tags */
+.badge { height: auto; padding: 0 0 2px; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; background: none !important; text-transform: uppercase; letter-spacing: 0.12em; font-size: 9.5px; }
+.badge.synthetic { border-bottom-style: dashed; }
+.badge.neutral { border-bottom-color: var(--line-strong); }
+/* 5 · words are not numbers */
+.stat .value.word { font: italic 400 27px/1.15 var(--font-display); color: var(--text-2); margin-top: 14px; overflow-wrap: anywhere; }
+/* 6 · headlines set, not just wrapped */
+h1, h2, h3, h4, .brief-title { text-wrap: balance; }
+p, .mission p { text-wrap: pretty; }
+/* 7 · module mastheads: a domain rule and an engraved plate numeral */
+.content[data-domain='flood'] .hero, .content[data-domain='fire'] .hero, .content[data-domain='drought'] .hero, .content[data-domain='land'] .hero { border-top: 3px solid var(--dom); padding-top: 26px; }
+.content[data-domain] .hero h2 { max-width: min(940px, calc(100% - 200px)); }
+.hero::after { position: absolute; right: 0; top: 16px; font: 400 128px/0.78 var(--font-display); color: transparent; -webkit-text-stroke: 1px var(--dom); opacity: 0.7; pointer-events: none; letter-spacing: -0.02em; }
+.content[data-domain='flood'] .hero::after { content: 'II'; }
+.content[data-domain='fire'] .hero::after { content: 'III'; }
+.content[data-domain='drought'] .hero::after { content: 'IV'; }
+.content[data-domain='land'] .hero::after { content: 'V'; }
+.content[data-domain='flood'] .hero > :last-child:not(:first-child), .content[data-domain='fire'] .hero > :last-child:not(:first-child), .content[data-domain='drought'] .hero > :last-child:not(:first-child), .content[data-domain='land'] .hero > :last-child:not(:first-child) { align-self: flex-end; }
+@media (max-width: 760px) { .hero::after { font-size: 90px; } .content[data-domain] .hero h2 { max-width: calc(100% - 90px); } }
+/* 8 · instruments: hairline sliders */
+input[type='range'] { -webkit-appearance: none; appearance: none; background: transparent; height: 18px; cursor: pointer; }
+input[type='range']::-webkit-slider-runnable-track { height: 1px; background: color-mix(in srgb, currentColor 40%, transparent); }
+input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 16px; margin-top: -8px; border-radius: 1px; border: 0; background: var(--terracotta); }
+input[type='range']::-moz-range-track { height: 1px; background: color-mix(in srgb, currentColor 40%, transparent); }
+input[type='range']::-moz-range-thumb { width: 8px; height: 16px; border-radius: 1px; border: 0; background: var(--terracotta); }
+input[type='range']:focus-visible { outline: 1px solid var(--terracotta); outline-offset: 2px; }
+/* 9 · tables: names on one line, numbers shrink-wrapped */
+table.data th.num, table.data td.num { white-space: nowrap; width: 1%; }
+table.data td:first-child { min-width: 10em; }
+/* 10 · map hint instead of empty boxes */
+.rm-hint { display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; font: 500 10px/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: #c9cbc2; background: rgba(11, 21, 18, 0.78); border: 1px solid rgba(242, 239, 230, 0.14); border-radius: 2px; }
+.rm-hint svg { width: 13px; height: 13px; color: #e0896a; }
+table.data th.num.wrap, table.data td.num.wrap { white-space: normal; width: auto; min-width: 7em; }
+@media (max-width: 760px) { .status-line, .rm-hint { display: none; } }
+/* briefing masthead: dateline on top, headline anchored to the rule */
+.brief-open { align-items: stretch; }
+.brief-copy { display: flex; flex-direction: column; }
+.brief-copy > .eyebrow { padding-bottom: 14px; border-bottom: 1px solid var(--line-2); margin-bottom: auto; }
+.brief-copy > .brief-title { margin-top: 48px; }
+.hm-axis, .hm-row { grid-template-columns: 190px minmax(0, 1fr) 52px; }
+@media (max-width: 760px) { .hm-row, .hm-axis { grid-template-columns: 110px minmax(0, 1fr) 40px; } .hm-axis span:nth-child(even) { display: none; } }

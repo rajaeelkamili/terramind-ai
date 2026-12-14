@@ -1,5 +1,6 @@
 // MapLibre GL wrapper. Basemaps are raster tiles that need no API key; data layers are declared as props
 // and diffed into the map so React state (layer toggles, opacity, region selection) drives the map.
+import { useRegionsGeo } from '../hooks/useApi'
 import * as maplibregl from 'maplibre-gl'
 import type { LngLatBoundsLike, Map as MLMap } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
@@ -77,6 +78,7 @@ export function GeoMap({
   onFeatureClick?: (overlayId: string, props: Record<string, any>, lngLat: [number, number]) => void; labels?: boolean; interactive?: boolean; className?: string
 }) {
   const el = useRef<HTMLDivElement>(null)
+  const regionsGeo = useRegionsGeo()
   const map = useRef<MLMap | null>(null)
   const [ready, setReady] = useState(false)
   const [cursor, setCursor] = useState<[number, number] | null>(null)
@@ -142,7 +144,7 @@ export function GeoMap({
   useEffect(() => {
     const m = map.current
     if (!m || !ready) return
-    for (const id of ['basemap', 'relief', 'graticule', 'labels']) {
+    for (const id of ['mask-edge', 'mask', 'basemap', 'relief', 'graticule', 'labels']) {
       if (m.getLayer(id)) m.removeLayer(id)
       if (m.getSource(id)) m.removeSource(id)
     }
@@ -165,7 +167,14 @@ export function GeoMap({
       m.addSource('labels', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16 })
       m.addLayer({ id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.75 } })
     }
-  }, [basemap, ready, labels])
+    // spotlight: the subject is Morocco; neighbouring land and sea recede
+    const mask = spotlight(regionsGeo.data)
+    if (mask) {
+      m.addSource('mask', { type: 'geojson', data: mask })
+      m.addLayer({ id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': '#0b1512', 'fill-opacity': basemap === 'satellite' ? 0.7 : 0.74, 'fill-antialias': false } })
+      m.addLayer({ id: 'mask-edge', type: 'line', source: 'mask', paint: { 'line-color': '#eadfc4', 'line-opacity': 0.85, 'line-width': 1.6, 'line-blur': 0.3 } })
+    }
+  }, [basemap, ready, labels, regionsGeo.data])
 
   // raster overlays
   useEffect(() => {
@@ -275,3 +284,53 @@ export function LegendScale({ palette, vmin, vmax, units, discrete }: { palette:
 }
 
 const fmtN = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2))
+
+/** World polygon with Morocco's national outline as a hole: dims everything that is not the subject.
+ * The outline is the ADM1 rings dissolved by edge cancellation — geoBoundaries regions share their border vertices
+ * exactly, so every internal border appears twice and only the national boundary remains. */
+function spotlight(geo: GeoJSON.FeatureCollection | undefined): GeoJSON.Feature | null {
+  if (!geo?.features?.length) return null
+  const rings: GeoJSON.Position[][] = []
+  for (const f of geo.features) {
+    const g = f.geometry
+    if (g?.type === 'Polygon') rings.push(g.coordinates[0])
+    else if (g?.type === 'MultiPolygon') for (const p of g.coordinates) rings.push(p[0])
+  }
+  const area = (r: GeoJSON.Position[]) => r.reduce((a, p, i) => { const q = r[(i + 1) % r.length]; return a + (q[0] - p[0]) * (q[1] + p[1]) }, 0)
+  const key = (p: GeoJSON.Position) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`
+  const count = new Map<string, number>()
+  const edges: [GeoJSON.Position, GeoJSON.Position][] = []
+  for (const r0 of rings) {
+    const r = area(r0) > 0 ? [...r0].reverse() : r0 // all counter-clockwise, so boundary edges chain head to tail
+    for (let i = 0; i + 1 < r.length; i++) {
+      const a = key(r[i]), b = key(r[i + 1])
+      if (a === b) continue
+      const k = a < b ? a + '|' + b : b + '|' + a
+      count.set(k, (count.get(k) ?? 0) + 1)
+      edges.push([r[i], r[i + 1]])
+    }
+  }
+  const next = new Map<string, GeoJSON.Position[]>()
+  for (const [a, b] of edges) {
+    const ka = key(a), kb = key(b)
+    if (count.get(ka < kb ? ka + '|' + kb : kb + '|' + ka) !== 1) continue
+    next.set(ka, [...(next.get(ka) ?? []), b])
+  }
+  const holes: GeoJSON.Position[][] = []
+  for (const start of [...next.keys()]) {
+    if (!next.get(start)?.length) continue
+    const ring: GeoJSON.Position[] = []
+    let k = start
+    for (let guard = 0; guard < 200000; guard++) {
+      const outs = next.get(k)
+      if (!outs?.length) break
+      const b = outs.shift()!
+      ring.push(b)
+      k = key(b)
+      if (k === start) break
+    }
+    if (ring.length > 3) holes.push([ring[ring.length - 1], ...ring].reverse()) // clockwise: a hole in the counter-clockwise world ring
+  }
+  if (!holes.length) return null
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[-179, -85], [179, -85], [179, 85], [-179, 85], [-179, -85]], ...holes] } }
+}

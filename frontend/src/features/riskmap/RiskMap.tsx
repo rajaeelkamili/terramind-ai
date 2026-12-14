@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { OriginBadge, fmt, prettyRegion } from '../../components/ui'
 import { useFirms, useLayers, useRegionsGeo } from '../../hooks/useApi'
-import { GeoMap, LegendScale, type Basemap, type GeoOverlay, type RasterOverlay } from '../../maps/GeoMap'
+import { GeoMap, LegendScale, MOROCCO_BOUNDS, type Basemap, type GeoOverlay, type RasterOverlay } from '../../maps/GeoMap'
 import { BASEMAP_LABEL } from '../../maps/basemaps'
 import { api } from '../../services/api'
 import { DIVERGING_RAMP } from '../../charts/scales'
@@ -93,7 +93,7 @@ export default function RiskMap() {
 
   return (
     <div className="page full" style={{ position: 'relative', height: '100%' }}>
-      <GeoMap ticks="top" basemap={basemap} rasters={rasters} overlays={overlays} onClick={onMapClick} bounds={focus ? [[focus[0], focus[1]], [focus[2], focus[3]]] : undefined} />
+      <GeoMap ticks="top" basemap={basemap} rasters={rasters} overlays={overlays} onClick={onMapClick} padding={{ top: 40, bottom: 40, left: 380, right: 70 }} bounds={focus ? [[focus[0], focus[1]], [focus[2], focus[3]]] : MOROCCO_BOUNDS} />
 
       {/* Layer control */}
       <div className="map-overlay rm-layers" style={{ left: 14, top: 14, width: 330, maxHeight: 'calc(100% - 28px)', overflow: 'auto' }}>
@@ -165,11 +165,13 @@ export default function RiskMap() {
         </div>
       )}
 
-      {/* Legend + inspection */}
-      <div className="map-overlay rm-legend" style={{ right: 60, top: 14, width: 300, maxHeight: 'calc(100% - 28px)', overflow: 'auto' }}>
+      {/* Legend + inspection: nothing is drawn until there is something to read */}
+      {activeLegend.length === 0 && !inspect ? (
+        <div className="map-overlay rm-hint" style={{ right: 60, top: 14 }}><Crosshair />Click the map to inspect · activate a raster for its legend</div>
+      ) : <div className="map-overlay rm-legend" style={{ right: 60, top: 14, width: 300, maxHeight: 'calc(100% - 28px)', overflow: 'auto' }}>
         <div className="panel-head" style={{ paddingBottom: 4 }}><h3>Legend</h3></div>
         <div style={{ padding: '0 14px 12px' }} className="stack">
-          {activeLegend.length === 0 && <div className="faint" style={{ fontSize: 12 }}>Activate a raster or indicator layer.</div>}
+          {activeLegend.length === 0 && <div className="faint" style={{ fontSize: 12 }}>No raster or indicator layer active.</div>}
           {activeLegend.map((l) => (
             <div key={l.id}>
               <div style={{ fontSize: 12, marginBottom: 5 }}>{l.id === 'drought.spi3' ? (indicator === 't_anom' ? 'Temperature anomaly (°C)' : indicator.toUpperCase()) : l.title}</div>
@@ -196,7 +198,7 @@ export default function RiskMap() {
             </>
           )}
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

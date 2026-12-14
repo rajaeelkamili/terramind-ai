@@ -186,11 +186,8 @@ export function Shell() {
           <span className="geo-context" title="Geographic scope of every analysis in this workspace"><MapPin />Morocco · 12 regions</span>
           <div className="spacer" />
           <GlobalSearch />
-          <span className={clsx('mode-pill', demo && 'demo')} title={demo ? 'Synthetic demonstration datasets only' : 'Results come from real ingested datasets; each result shows its origin'}>
-            <i />{demo ? t('demo') : t('real')}
-          </span>
-          <span className={clsx('mode-pill api', !health.isLoading && !apiOk && 'bad')} title="API status, from /health">
-            <i />{health.isLoading ? 'API…' : apiOk ? `API ${health.data!.version}` : 'API offline'}
+          <span className={clsx('status-line', demo && 'demo', !health.isLoading && !apiOk && 'bad')} title={(demo ? 'Synthetic demonstration datasets only' : 'Results come from real ingested datasets; each result shows its origin') + ' · API status from /health'}>
+            <i />{demo ? t('demo') : t('real')}<span className="sep">/</span>{health.isLoading ? 'API…' : apiOk ? `API ${health.data!.version}` : 'API offline'}
           </span>
           <Notifications />
           <button className="avatar" onClick={() => nav('/settings')} aria-label="Profile and settings" title={user ? `${user.email} (${user.role})` : 'Sign in'}>
