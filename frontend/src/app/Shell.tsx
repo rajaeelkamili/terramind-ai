@@ -143,7 +143,7 @@ export function Shell() {
   const health = useHealth()
   const { user } = useAuth()
   const nav = useNavigate()
-  const [title, eyebrow] = TITLES[loc.pathname] ?? ['overview', '']
+  const [title, eyebrow] = TITLES[loc.pathname] ?? ['notfound', '']
   const demo = health.data?.data_mode === 'demo'
   useEffect(() => { document.title = `${t(title)} · TerraMind AI` }, [title, t])
   return (

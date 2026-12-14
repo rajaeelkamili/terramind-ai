@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import time
+import urllib.request
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -67,6 +69,22 @@ def health(db: Session = Depends(get_db)):
         checks["database"] = {"ok": False, "error": type(exc).__name__}
     checks["data_dir"] = {"ok": s.data_dir.exists(), "catalog": (s.data_dir / "catalog.json").exists()}
     checks["artifacts"] = {"ok": s.artifacts_dir.exists()}
+    # optional services: reported when configured, never fatal (the API serves without them)
+    if s.redis_url:
+        try:
+            import redis
+
+            redis.Redis.from_url(s.redis_url, socket_timeout=0.3, socket_connect_timeout=0.3).ping()
+            checks["redis"] = {"ok": True}
+        except Exception as exc:
+            checks["redis"] = {"ok": False, "error": type(exc).__name__}
+    mlflow_uri = os.environ.get("MLFLOW_TRACKING_URI")
+    if mlflow_uri:
+        try:
+            with urllib.request.urlopen(f"{mlflow_uri.rstrip('/')}/health", timeout=0.5) as r:  # noqa: S310 — operator-set URI
+                checks["mlflow"] = {"ok": r.status == 200}
+        except Exception as exc:
+            checks["mlflow"] = {"ok": False, "error": type(exc).__name__}
     checks["uptime_s"] = round(time.time() - _STARTED)
     ok = checks["database"]["ok"]
     return HealthOut(status="ok" if ok else "degraded", version=s.version, env=s.env, data_mode=s.data_mode, checks=checks)

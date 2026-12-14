@@ -85,7 +85,9 @@ services:
 
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.18.1
-    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000", "--backend-store-uri", "sqlite:////mlflow/mlflow.db", "--default-artifact-root", "/mlflow/artifacts"]
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000", "--backend-store-uri", "sqlite:////mlflow/mlflow.db", "--default-artifact-root", "/mlflow/artifacts",
+              # MLflow 3 rejects unknown Host headers; the worker and API reach it as "mlflow:5000"
+              "--allowed-hosts", "mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000"]
     volumes: [mlflow:/mlflow]
     ports: ["127.0.0.1:5000:5000"]
     healthcheck:
@@ -118,6 +120,11 @@ services:
       - grafana:/var/lib/grafana
     ports: ["127.0.0.1:3000:3000"]
     depends_on: [prometheus]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
 volumes:

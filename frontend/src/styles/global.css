@@ -380,3 +380,10 @@ table.data tr.clickable { cursor: pointer; }
 .hm-axis { display: grid; grid-template-columns: 190px 1fr 52px; gap: 10px; font: 500 10px var(--font-mono); color: var(--text-3); margin-top: 6px; }
 .hm-axis > div:nth-child(2) { display: flex; justify-content: space-between; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Risk map on narrow screens: panels stack top / bottom so the map stays visible between them */
+@media (max-width: 900px) {
+  .map-overlay.rm-layers { width: auto !important; right: 14px; max-height: 38% !important; }
+  .map-overlay.rm-legend { top: auto !important; bottom: 14px; left: 14px; right: 14px !important; width: auto !important; max-height: 30% !important; }
+  .map-overlay.rm-time { left: 14px !important; right: 14px !important; bottom: calc(30% + 24px) !important; }
+}
