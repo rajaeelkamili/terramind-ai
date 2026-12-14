@@ -8,6 +8,7 @@ import { GeoMap, LegendScale, type Basemap } from '../../maps/GeoMap'
 import { BASEMAP_LABEL } from '../../maps/basemaps'
 import { ApiError, api, post } from '../../services/api'
 import type { FloodInspect, FloodReport, MapLayer } from '../../types/api'
+import { DomainBackdrop } from '../../components/DomainBackdrop'
 
 type Tab = 'observation' | 'susceptibility' | 'experiments' | 'explain' | 'data'
 const TABS: [Tab, string][] = [['observation', 'Observed inundation'], ['susceptibility', 'Susceptibility & inspection'], ['experiments', 'Multimodal experiments'], ['explain', 'Explainability'], ['data', 'Data, pipeline & limitations']]
@@ -30,6 +31,7 @@ export default function Flood() {
   return (
     <div className="page">
       <div className="hero">
+        <DomainBackdrop domain="flood" />
         <div>
           <div className="eyebrow">Flood intelligence · case study</div>
           <h2>{area.name}</h2>

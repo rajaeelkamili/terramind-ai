@@ -1,60 +1,72 @@
-# TerraMind visual identity — "The Living Earth Atlas"
+# TerraMind visual identity — "The Basalt Observatory"
 
-Light editorial workspace (parchment, ivory) for reading; deep forest / obsidian surfaces where contrast serves
-the data (navigation, every map). Thin rules instead of boxes, serif for ideas, sans for interface, mono for
-measurements. Tokens live in `frontend/src/styles/tokens.css`; `.on-dark` re-scopes the same token names for dark
-surfaces, so components never branch on the surface they sit on.
+TerraMind is an instrument for observing the Earth, so the interface is built like one: a dark mineral material, a
+map that comes first, hairlines instead of boxes, one signal colour for where the instrument is pointing, and one
+sensor colour per environmental domain. Tokens live in `frontend/src/styles/tokens.css`.
+
+## How the direction was chosen
+
+Three directions were compared before implementation:
+
+| Direction | Idea | Verdict |
+|---|---|---|
+| **Basalt Observatory** | Volcanic basalt + mineral white, acid-chartreuse signal, one spectral-band colour per domain | **Chosen.** Map-native (imagery and hillshade read best on dark), and the sensor-band idea ties every domain colour to how that domain is actually observed. |
+| Mineral Survey Sheet | Limestone white, ink black, cartographic red; a printed survey | Rejected: too close to the previous parchment identity and to the "beige editorial" template. |
+| False-Colour Composite | Infrared false-colour palette (vegetation in red) | Rejected: red-as-vegetation collides with red-as-danger; ambiguous for a risk product. |
 
 ## Type
 
 | Role | Face | Use |
 |---|---|---|
-| Display | Instrument Serif | page and section titles, headline figures |
-| Interface | Manrope 400/500/600 | body, controls, tables |
-| Technical | IBM Plex Mono 400/500 | coordinates, timestamps, dataset ids, units, eyebrows |
+| Display | Space Grotesk 400–600, tight tracking | statements, page titles, every headline figure |
+| Interface | IBM Plex Sans 400–600 | reading text, controls, tables |
+| Measurement | IBM Plex Mono 400–500 | coordinates, timestamps, units, dataset ids, index numbers |
 
-Only the latin subsets are bundled.
+Plex Sans and Plex Mono share one skeleton; Space Grotesk gives the figures and statements their character.
+Units keep their case (`nm`, `µm`): labels are written in capitals, never transformed, so `µm` can't turn into `MM`.
 
-## Colour — one job per colour
+## Colour — every colour has one job
 
 | Job | Values | Rule |
 |---|---|---|
-| Brand / surfaces | parchment `#F2EFE6`, ivory `#FAF9F4`, forest `#173D35`, obsidian `#14231F` | never encode data |
-| Categorical series | light `#008C7E #C4562F #3D62B5 #B68A00 #A04C9A` · dark `#2BB3A3 #E07A55 #7398E6 #BE9019 #C77BC0` | fixed order; validated with the dataviz validator (lightness, chroma, CVD, normal-vision floor, contrast — all pass on both surfaces) |
-| Diverging (SPI, anomalies) | `#9E3D2B → #A9AAA2 → #1F6B62` | dry ↔ grey ↔ wet; same stops in `charts/scales.ts` and `backend/app/services/layers.py` |
-| Sequential heat (percentiles) | `#3B2620 → #F0B69A` | one hue, terracotta |
-| NDVI trend | `#9A4A2C → #A9AAA2 → #2F6B4F` | decline ↔ greening |
-| Risk classes | critical `#B84B42`, high `#D77B48`, moderate `#D6AE55`, low `#6C9B78`, unknown `#8C928D` | identical in maps, charts, legends; always with a label |
-| Domain character | flood `#2F7A71`, fire `#B85A3D`, drought `#A97C2F`, land `#8A6142` | accents, header drawings, single-series charts on that domain's page — never a second data encoding |
+| Material | basalt `#0E0F0D` `#141613` `#1B1D19` `#252822`, mineral `#ECE8DF` | surfaces and text; never data |
+| Signal | chartreuse `#C9F24A` | active, selected, focus, "now". Never data, never danger |
+| Domain (sensor) | flood `#45C8D8` (SWIR / C-band water) · fire `#FF6A3D` (thermal IR) · drought `#E4B23C` (sulfur) · land `#C47A4E` (iron oxide) | mastheads, icons, single-series charts of that domain; not a data encoding |
+| Diverging dry ↔ wet | `#D8613C → #7E8079 → #2FA4B5` | SPI and anomalies; same stops in `charts/scales.ts` and `backend/app/services/layers.py` |
+| Heat | `#3A1A12 → #FFC89E` | percentiles |
+| NDVI trend | `#D06A3E → #7E8079 → #7DBF6A` | decline ↔ greening |
+| Risk classes | critical `#E5484D`, high `#F08A3B`, moderate `#E3C24C`, low `#78C08E`, unknown `#7C7F78` | always with a label |
+| Evidence origin | observed `#7FD0D8`, derived `#D9C79A`, model estimate `#C3A6EC`, synthetic `#E8B85E` (dashed) | a model estimate is lavender on purpose: it can never be mistaken for a warning |
+| Categorical series | `#2BB3A3 #E07A55 #7398E6 #BE9019 #C77BC0` | modality identity, fixed order; validated on dark (CVD, contrast) |
 
-Text contrast (WCAG): `--text-1` 13.8:1, `--text-2` 7.0:1, `--text-3` 4.7:1 on parchment; all status text tokens ≥ 4.5:1 on ivory.
+Text contrast on basalt: 15.9 : 1 / 9.0 : 1 / 5.4 : 1.
 
-## Cartography
+## Signature elements
 
-* Basemap **Relief**: Esri dark-grey base at 30 % over obsidian, Esri World Hillshade (dark) on top. **Sentinel-2**: EOX s2cloudless, desaturated and dimmed so overlays read.
-* A true 2° graticule (1° when zoomed) with edge coordinate ticks; cursor coordinates in the corner.
-* Boundaries in parchment, hover in ivory, selection in terracotta; FIRMS detections sized by FRP.
-* The briefing's frontispiece draws the real ADM1 boundaries as an engraving (water lines, graticule) and calls out the driest region from `/drought/summary`.
+* **The observatory.** The first page opens on the instrument: a full-height map of Morocco with thematic lenses,
+  timeline and region triage, captioned by the one finding the data supports today ("Morocco, observed." + the
+  driest region from `/drought/summary`). Below 1100 px the caption moves above the map so it never covers land.
+* **Spotlight.** Every map dims land and sea outside Morocco's national outline (ADM1 rings dissolved by edge
+  cancellation) and draws the border as a light halo.
+* **Instrument frame.** Maps carry corner reticles, a true graticule with edge coordinates, a cursor read-out and a
+  chartreuse scanning line while tiles are acquired (`aria-busy`).
+* **Sensor-band signature.** Each hazard masthead shows a log-scaled spectrum (0.4–12 µm) with a notch at the bands
+  the module really uses: flood — green 560 nm + SWIR 1610 nm (Sentinel-2 MNDWI) and Sentinel-1 C-band;
+  fire — VIIRS I4 3.74 µm; land — red 665 nm + NIR 842 nm (NDVI); drought — precipitation, so no band.
+* **Evidence mastheads** (`components/DomainBackdrop.tsx`). Each module's masthead is drawn from its own data:
+  FIRMS detections at their true positions (fire), the national SPI-12 record as monthly stripes (drought), the
+  served observed-water raster (flood), mean NDVI per year as strata (land). If data is missing, nothing is drawn.
+* **Instrument index.** Navigation entries are numbered in mono, carry their domain's sensor colour, and the
+  current one is marked with a chartreuse rule.
 
-## Module character
+## Motion
 
-Each module keeps the same grid and components but gets its own header drawing and accent:
-flood — river meanders and inundation contours; fire — a thermal detection raster; drought — dry-ground hatching;
-land — geological strata; science/platform — a graticule.
+Purposeful only, and disabled under `prefers-reduced-motion`: rasters fade in when a layer is activated (650 ms);
+a hairline in the domain colour sweeps the top of each new view; the map scan line runs while data loads; the
+observation dot blinks slowly. No decorative loops.
 
-## Rules kept from the audit
+## Rules
 
 No decorative chart without served data; descriptive counts say what they count; every figure carries its origin
-badge; missing months stay empty (hatched).
-
-## Critique pass (2026-12-14) — rules added
-
-* **Morocco is the subject.** Every map dims land and sea outside the national outline (ADM1 rings dissolved by edge
-  cancellation) and draws the border as a light halo.
-* **Blocks, not cards.** Panels are ruled sections with a serif title; no rounded white boxes or shadows on the page.
-* **Mastheads.** Each hazard module opens with a 3 px rule in its domain colour and an outlined plate numeral
-  (II flood, III fire, IV drought, V land).
-* **Words are not numbers.** A KPI whose value is a status or an identifier is set in italic serif, smaller.
-* **Provenance is typographic.** Origin and maturity marks are mono small caps with a dotted underline, never tinted pills.
-* **Quiet chrome.** One mono status line instead of pills; underlined search; square monogram.
-* **Nothing empty on screen.** No empty legend/inspection boxes, no "nothing selected" card when a sensible default exists.
+mark; missing months stay empty; no rounded cards or shadows on the page; nothing empty on screen when a sensible
+default exists.

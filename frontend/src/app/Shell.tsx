@@ -151,7 +151,7 @@ export function Shell() {
           <TerraMark className="brand-mark" />
           <div className="brand-text">
             <div className="brand-name">Terra<em>mind</em></div>
-            <div className="brand-sub">Living Earth Atlas · MA</div>
+            <div className="brand-sub">Earth Observatory · MA</div>
           </div>
         </NavLink>
         <nav className="nav" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) setNavOpen(false) }}>
@@ -187,7 +187,7 @@ export function Shell() {
           <div className="spacer" />
           <GlobalSearch />
           <span className={clsx('status-line', demo && 'demo', !health.isLoading && !apiOk && 'bad')} title={(demo ? 'Synthetic demonstration datasets only' : 'Results come from real ingested datasets; each result shows its origin') + ' · API status from /health'}>
-            <i />{demo ? t('demo') : t('real')}<span className="sep">/</span>{health.isLoading ? 'API…' : apiOk ? `API ${health.data!.version}` : 'API offline'}
+            <i />{demo ? t('demo') : t('real')}<span className="sep">/</span><span>{health.isLoading ? 'API…' : apiOk ? `API ${health.data!.version}` : 'API offline'}</span>
           </span>
           <Notifications />
           <button className="avatar" onClick={() => nav('/settings')} aria-label="Profile and settings" title={user ? `${user.email} (${user.role})` : 'Sign in'}>

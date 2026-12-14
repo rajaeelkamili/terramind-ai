@@ -4,6 +4,7 @@ import { ColumnBars, LineChart } from '../../charts/charts'
 import { Async, Callout, OriginBadge, Panel, Stat, fmt, prettyRegion, Mission } from '../../components/ui'
 import { useFire, useFireRegion, useFirms, useRegionsGeo } from '../../hooks/useApi'
 import { GeoMap, type GeoOverlay } from '../../maps/GeoMap'
+import { DomainBackdrop } from '../../components/DomainBackdrop'
 
 export default function Fire() {
   const f = useFire()
@@ -22,6 +23,7 @@ export default function Fire() {
   return (
     <div className="page">
       <div className="hero">
+        <DomainBackdrop domain="fire" />
         <div>
           <div className="eyebrow">Wildfire · active-fire observations and fire weather</div>
           <h2>What satellites detected, and how fire-prone the weather has been</h2>
@@ -43,7 +45,7 @@ export default function Fire() {
             </div>
             <div className="grid cols-12">
               <Panel className="span-8" flush title="Active-fire detections (7 days) · NASA FIRMS" subtitle="Click a detection for its attributes, a region for its fire-weather history"
-                foot={<><span className="row" style={{ gap: 6 }}><i className="swatch" style={{ background: '#ef8a5c', borderRadius: 99 }} />detection (size ∝ FRP)</span><span>Snapshot from public 7-day feeds; detection ≠ confirmed wildfire.</span></>}>
+                foot={<><span className="row" style={{ gap: 6 }}><i className="swatch" style={{ background: 'var(--dom-fire)', borderRadius: 99 }} />detection (size ∝ FRP)</span><span>Snapshot from public 7-day feeds; detection ≠ confirmed wildfire.</span></>}>
                 <div className="map-wrap" style={{ height: 480, border: 0, borderRadius: 0 }}>
                   <GeoMap basemap="dark" overlays={overlays} onFeatureClick={(id, p) => { if (id === 'firms') setPt(p); if (id === 'regions') setSel(p.region_id) }} />
                 </div>
