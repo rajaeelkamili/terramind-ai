@@ -114,18 +114,21 @@ export default function Overview() {
     { hz: 'flood', to: '/flood', name: fr ? 'Eau' : 'Water', q: fr ? 'Qu’a noyé la crue de 2024 ?' : 'What did the 2024 flood drown?', v: fmt(waterKm2, 0), unit: fr ? 'km² d’eau vus par satellite' : 'km² of water seen from space', note: 'Sentinel-2' },
     { hz: 'land', to: '/land', name: fr ? 'Sols' : 'Land', q: fr ? 'La végétation recule-t-elle ?' : 'Is vegetation retreating?', v: fmt(landA?.area_km2.persistent_decline, 0), unit: fr ? 'km² en déclin significatif' : 'km² in significant decline', note: 'Sentinel-2 · Mann–Kendall' },
   ]
+  // the flight: Rif → High Atlas (Toubkal) → Drâa valley → the Saharan south, tilted so the relief reads
+  // on wide screens the sentence card covers the left of the map: the camera centres in the free area to its right
+  const side = typeof window !== 'undefined' && window.innerWidth > 720 ? { top: 0, bottom: 0, left: Math.min(700, window.innerWidth * 0.45), right: 0 } : undefined
   const tour: Tour = [
-    { center: [-6.2, 31.2], zoom: 5.2, bearing: 0 },
-    { center: [-5.6, 35.0], zoom: 7.2, bearing: -12 },
-    { center: [-6.8, 31.0], zoom: 6.6, bearing: 10 },
-    { center: [-4.6, 30.0], zoom: 7.4, bearing: 0 },
-    { center: [-12.5, 26.5], zoom: 5.6, bearing: -6 },
-  ]
+    { center: [-6.4, 31.6], zoom: 5.6, pitch: 40, bearing: 0 },
+    { center: [-5.3, 35.0], zoom: 7.6, pitch: 62, bearing: -22 },
+    { center: [-7.9, 31.1], zoom: 8.3, pitch: 66, bearing: 18, still: true },
+    { center: [-6.2, 30.5], zoom: 7.6, pitch: 58, bearing: -8 },
+    { center: [-12.2, 26.8], zoom: 6.0, pitch: 44, bearing: 6 },
+  ].map((v) => ({ ...v, padding: side })) as Tour
   const opening = (
     <>
       <section className="hero" aria-labelledby="hero-h">
         <div className="hero-map">
-          <GeoMap basemap="satellite" interactive={false} labels={false} ticks="none" bounds={MOROCCO_BOUNDS} padding={20} tour={tour} pulse
+          <GeoMap basemap="satellite" interactive={false} labels={false} ticks="none" bounds={MOROCCO_BOUNDS} padding={20} tour={tour} terrain={1.8} pulse
             overlays={firms.data ? [{ id: 'firms', data: firms.data, kind: 'points', opacity: 0.95 }] : []} />
         </div>
         <div className="hero-copy">

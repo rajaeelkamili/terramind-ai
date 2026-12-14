@@ -16,7 +16,10 @@ alerts) and adds three moods:
   FIRMS detections (clicking one flies to it), clearly labelled as a snapshot, not a live stream.
 - **Pop** — bright pastels per hazard (sky, coral, butter, mint), Bricolage Grotesque headlines with a marker
   highlight, sticker-like cards with a hard ink shadow, pill buttons, flat SVG landscapes (`components/kit/Scene.tsx`).
-All motion (camera tour, pulses, flames, waves) stops under `prefers-reduced-motion`.
+The opening flies over **3D relief** (MapLibre terrain on the AWS Terrain Tiles DEM, ×1.8 exaggeration, tilted
+camera: Rif → High Atlas → Drâa → Saharan south); the graticule is hidden on relief.
+All motion (camera tour, pulses, flames, waves) stops under `prefers-reduced-motion`; the tour then shows its
+`still` view (the High Atlas) at once, relief included.
 
 ## Principles
 - **Lime plaster, bitumen ink, one earth pigment per hazard.** Paper #f2eee8, ink #2a2420. Flood = deep oued blue,
