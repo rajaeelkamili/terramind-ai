@@ -33,6 +33,13 @@ The target page is preloaded first (`app/routes.ts`, capped at 400 ms) and the t
 be committed (capped at 800 ms), so the animation lands on the real page. Skipped when unsupported, under
 `prefers-reduced-motion`, for same-page anchors, modified clicks, new tabs and external links.
 
+**Region page (`/region/:id`).** Everything known about one of the 12 regions on one Stage page: rain (SPI-3/12,
+temperature anomaly, 15-year SPI and annual rainfall charts), fire (FIRMS detections in the region, HDW percentile and
+daily series), the flood and land studies that overlap it (or a plain "no study yet"), and its rank among the 12 on
+each indicator separately — never a combined risk score. The map follows the chapter; clicking another region opens
+its page. Reached from search (accent-insensitive), the home map card, the command post and the Drought/Fire region
+views.
+
 ## Principles
 - **Lime plaster, bitumen ink, one earth pigment per hazard.** Paper #f2eee8, ink #2a2420. Flood = deep oued blue,
   fire = burnt clay, drought = ochre, land = argan olive. AI explanations alone use indigo. There is no alert red and

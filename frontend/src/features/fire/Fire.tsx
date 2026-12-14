@@ -116,7 +116,7 @@ export default function Fire() {
                 <Async q={w} what={fr ? 'la météo du feu' : 'fire weather'} h={260}>{(r) => {
                   const s = (r.series ?? []).slice(-365)
                   return (
-                    <Block foot={<><ProvenanceTag type="derived" source="NASA POWER" date={r.record?.end} /><span>{fr ? 'Historique' : 'Record'} {r.record?.start} → {r.record?.end} · {r.record?.days} {fr ? 'jours' : 'days'}</span></>}>
+                    <Block tools={<Link to={`/region/${sel}`}>{fr ? 'Fiche région' : 'Region page'} →</Link>} foot={<><ProvenanceTag type="derived" source="NASA POWER" date={r.record?.end} /><span>{fr ? 'Historique' : 'Record'} {r.record?.start} → {r.record?.end} · {r.record?.days} {fr ? 'jours' : 'days'}</span></>}>
                       <Facts cols={2}>
                         <Fact label={fr ? 'HDW moyen, 7 jours' : 'Mean HDW, 7 days'} value={fmt(r.hdw_last7_mean, 1)} origin="derived" tone="fire" />
                         <Fact label={fr ? 'Percentile dans l’historique' : 'Percentile in record'} value={fmt(r.hdw_percentile_in_record, 0)} origin="derived" />

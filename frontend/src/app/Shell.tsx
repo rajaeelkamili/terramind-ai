@@ -5,6 +5,7 @@ import { Bell, CornerDownLeft, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { usePageTransitions } from './viewTransition'
+import { regionName } from '../services/queryClient'
 import { ProvenanceKey } from '../components/kit'
 import { TerraMark } from '../components/icons'
 import { useAuth, useDatasets, useHealth, useInsights, useLayers, useRegions } from '../hooks/useApi'
@@ -52,13 +53,15 @@ function SearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   const input = useRef<HTMLInputElement>(null)
   useSheet(open, onClose, input)
   const results = useMemo(() => {
-    const s = q.trim().toLowerCase()
+    // accents ignored on both sides: "draa" finds Drâa-Tafilalet, "sale" finds Rabat-Salé-Kenitra
+    const fold = (x: string) => x.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+    const s = fold(q.trim())
     const out: { label: string; kind: string; to: string }[] = []
     if (s.length < 2) return out
-    ALL.forEach((i) => t(i.key).toLowerCase().includes(s) && out.push({ label: t(i.key), kind: 'page', to: i.to }))
-    regions.data?.forEach((r) => r.name.toLowerCase().includes(s) && out.push({ label: r.name, kind: 'region', to: `/temporal?region=${r.id}` }))
-    layers.data?.forEach((l) => l.title.toLowerCase().includes(s) && out.push({ label: l.title, kind: 'layer', to: `/map?layer=${encodeURIComponent(l.id)}` }))
-    datasets.data?.forEach((d) => d.name.toLowerCase().includes(s) && out.push({ label: d.name, kind: 'dataset', to: `/data?dataset=${encodeURIComponent(d.id)}` }))
+    ALL.forEach((i) => fold(t(i.key)).includes(s) && out.push({ label: t(i.key), kind: 'page', to: i.to }))
+    regions.data?.forEach((r) => fold(r.name).includes(s) && out.push({ label: r.name, kind: 'region', to: `/region/${r.id}` }))
+    layers.data?.forEach((l) => fold(l.title).includes(s) && out.push({ label: l.title, kind: 'layer', to: `/map?layer=${encodeURIComponent(l.id)}` }))
+    datasets.data?.forEach((d) => fold(d.name).includes(s) && out.push({ label: d.name, kind: 'dataset', to: `/data?dataset=${encodeURIComponent(d.id)}` }))
     return out.slice(0, 14)
   }, [q, regions.data, layers.data, datasets.data, t])
   if (!open) return null
@@ -167,7 +170,10 @@ export function Shell() {
   const page = ALL.find((i) => (i.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(i.to)))
   const demo = health.data?.data_mode === 'demo'
   const apiOk = health.data?.status === 'ok'
-  useEffect(() => { document.title = page ? `${t(page.key)} · TerraMind` : 'TerraMind' }, [page, t])
+  const regionId = /^\/region\/([^/]+)/.exec(loc.pathname)?.[1]
+  const regionList = useRegions().data // region names come from the API: retitle once they are in
+  const knownRegion = !!regionId && !!regionList?.some((r) => r.id === regionId)
+  useEffect(() => { document.title = knownRegion ? `${regionName(regionId!)} · TerraMind` : page ? `${t(page.key)} · TerraMind` : 'TerraMind' }, [page, t, regionId, knownRegion])
   useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSheet('search') } }

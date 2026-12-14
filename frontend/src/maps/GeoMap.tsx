@@ -156,7 +156,9 @@ export function GeoMap({
     })
     m.on('mouseout', () => { setCursor(null); setHover(null) })
     m.on('click', (e) => {
-      const feats = m.queryRenderedFeatures(e.point).filter((f) => f.layer.id.startsWith('ov-') && !f.layer.id.endsWith('-line'))
+      // only the layers that carry the data: hatching (-prov), halos (-pulse) and outlines sit above them and would
+      // otherwise answer the click with the wrong overlay id
+      const feats = m.queryRenderedFeatures(e.point).filter((f) => f.layer.id.startsWith('ov-') && /-(fill|pts|col)$/.test(f.layer.id))
       if (feats.length && handlers.current.onFeatureClick) {
         const f = feats[0]
         handlers.current.onFeatureClick(f.layer.id.replace(/^ov-/, '').replace(/-(fill|pts|col)$/, ''), f.properties as any, [e.lngLat.lng, e.lngLat.lat])
