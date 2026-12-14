@@ -1,89 +1,136 @@
-import { Fragment, useMemo, useState } from "react"
+// Wildfire — a Stage page. Chapter 1 shows what satellites detected (FIRMS points); chapter 2 colours the regions by
+// fire weather (HDW percentile of each region's own record); chapter 3 frames one region and its daily history;
+// chapter 4 says how it was made and what it cannot say. The map follows the chapter being read.
+import { Fragment, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ColumnBars, LineChart } from '../../charts/charts'
-import { Async, Callout, OriginBadge, Panel, Stat, fmt, prettyRegion, Mission } from '../../components/ui'
+import { HEAT_RAMP } from '../../charts/scales'
+import { Block, Chapter, Fact, Facts, Legend, PageHead, ProvenanceTag, Stage } from '../../components/kit'
+import { Async, Callout, ErrorState, fmt, prettyRegion, useMission } from '../../components/ui'
 import { useFire, useFireRegion, useFirms, useRegionsGeo } from '../../hooks/useApi'
 import { GeoMap, type GeoOverlay } from '../../maps/GeoMap'
-import { DomainBackdrop } from '../../components/DomainBackdrop'
+import { regionBounds, withValues } from '../../maps/regions'
+import { useI18n } from '../../app/i18n'
 
 export default function Fire() {
+  const { lang } = useI18n()
+  const fr = lang === 'fr'
+  const mission = useMission('fire')
   const f = useFire()
   const firms = useFirms()
   const geo = useRegionsGeo()
+  const [chapter, setChapter] = useState('now')
   const [sel, setSel] = useState<string | null>(null)
+  const [hover, setHover] = useState<string | null>(null)
   const [pt, setPt] = useState<Record<string, any> | null>(null)
   const w = useFireRegion(sel)
+
+  const pct = useMemo(() => Object.fromEntries(Object.entries(f.data?.regions ?? {}).map(([k, r]) => [k, r.hdw_percentile_in_record])), [f.data])
   const overlays: GeoOverlay[] = useMemo(() => {
     const o: GeoOverlay[] = []
-    if (geo.data) o.push({ id: 'regions', data: geo.data, kind: 'outline', selectedId: sel })
-    if (firms.data) o.push({ id: 'firms', data: firms.data, kind: 'points' })
+    if (!geo.data) return o
+    const weather = chapter === 'where' || chapter === 'history'
+    if (weather && f.data) o.push({ id: 'regions', data: withValues(geo.data, 'pct', pct), kind: 'choropleth', property: 'pct', ramp: 'heat', origin: 'derived', opacity: 0.72, selectedId: hover ?? sel })
+    else o.push({ id: 'regions', data: geo.data, kind: 'outline', selectedId: hover ?? sel })
+    if (firms.data && chapter !== 'method') o.push({ id: 'firms', data: firms.data, kind: 'points', opacity: weather ? 0.55 : 0.95 })
     return o
-  }, [geo.data, firms.data, sel])
+  }, [geo.data, firms.data, f.data, pct, chapter, sel, hover])
+  const bounds = chapter === 'history' && sel ? regionBounds(geo.data, sel) : undefined
+
+  const chapters = [
+    { id: 'now', label: fr ? 'Détections' : 'Detections' },
+    { id: 'where', label: fr ? 'Météo du feu' : 'Fire weather' },
+    { id: 'history', label: fr ? 'Historique' : 'History' },
+    { id: 'method', label: fr ? 'Méthode' : 'Method' },
+  ]
+
+  const caption = chapter === 'where' || chapter === 'history'
+    ? <><div className="sc-title">{fr ? 'Percentile HDW, 7 derniers jours' : 'HDW percentile, last 7 days'}</div><Legend ramp={HEAT_RAMP} lo="0" mid="50" hi="100" origin="derived" /><div className="faint" style={{ marginTop: 6 }}>{fr ? 'Rang dans l’historique propre à chaque région · points : détections FIRMS' : 'Rank within each region’s own record · dots: FIRMS detections'}</div></>
+    : <><div className="sc-title">{fr ? 'Détections FIRMS, 7 jours' : 'FIRMS detections, 7 days'}</div><span className="row" style={{ gap: 8 }}><i className="swatch" style={{ background: 'var(--fire)', borderRadius: 99 }} />{fr ? 'anomalie thermique (taille ∝ PRF)' : 'thermal anomaly (size ∝ FRP)'}</span></>
 
   return (
-    <div className="page">
-      <div className="hero">
-        <DomainBackdrop domain="fire" />
-        <div>
-          <div className="eyebrow">Wildfire · active-fire observations and fire weather</div>
-          <h2>What satellites detected, and how fire-prone the weather has been</h2>
-          <p>NASA FIRMS thermal anomalies are <strong>observations</strong> of heat at overpass time — they include agricultural burning, industrial heat sources and gas flares, not only wildfires. Fire weather (Hot-Dry-Windy index) describes atmospheric conditions, <strong>not predicted fires</strong>.</p>
-        </div>
-        <div className="row"><OriginBadge origin="observed" /><OriginBadge origin="derived" /></div>
-      </div>
-      <Mission k="fire" />
-      <Async q={f} what="fire data" h={300}>{(data) => {
+    <Stage hazard="fire" active={chapter} onActive={setChapter} chapters={chapters} mapCaption={caption}
+      map={<GeoMap overlays={overlays} bounds={bounds} padding={40}
+        onFeatureClick={(id, p) => { if (id === 'firms') { setPt(p); setChapter('now') } if (id === 'regions') setSel(p.region_id) }}
+        tooltip={(id, p) => id === 'regions' ? <><div className="t-title">{prettyRegion(p.region_id)}</div>{p.pct != null && <div className="t-row">HDW percentile <b>{fmt(p.pct, 0)}</b></div>}</> : id === 'firms' ? <><div className="t-title">{p.acq_date ?? 'FIRMS'}</div>{p.frp != null && <div className="t-row">FRP <b>{p.frp} MW</b></div>}</> : null} />}
+      head={<PageHead kicker={<><i className="kchip" />{fr ? 'Feux de forêt' : 'Wildfire'}</>}
+        title={fr ? <>Le feu, <em>vu de l’espace</em></> : <>Fire, <em>seen from space</em></>}
+        lede={fr ? 'Chaque point est une chaleur anormale repérée par satellite cette semaine — brûlis agricoles et usines compris. À côté : où l’air chaud, sec et venteux rend le feu plus facile.' : 'Every dot is unusual heat spotted from space this week — farm burning and factories included. Alongside: where hot, dry, windy air makes fire easier.'}
+        question={mission.question} />}>
+
+      <Async q={f} what={fr ? 'les données feu' : 'fire data'} h={320}>{(data) => {
         const byDay = Object.entries(data.firms.by_day).sort()
         const regs = Object.entries(data.regions).sort((a, b) => b[1].hdw_percentile_in_record - a[1].hdw_percentile_in_record)
+        const top = regs[0]
         return (
           <>
-            <div className="grid cols-12" style={{ marginBottom: 16 }}>
-              <div className="span-3"><Stat label="FIRMS detections · last 7 days" value={data.firms.detections} meta={<span className="faint">fetched {data.firms.acquired_at?.slice(0, 16).replace('T', ' ')} UTC</span>} /></div>
-              <div className="span-3"><Stat label="Total fire radiative power" value={fmt(data.firms.frp_total_mw, 0)} unit="MW" meta={<span className="faint">sum over detections</span>} /></div>
-              <div className="span-3"><Stat label="Sensors" value={Object.keys(data.firms.by_sensor).length} meta={Object.entries(data.firms.by_sensor).map(([k, v]) => <span key={k} className="faint">{k}: {v}</span>)} /></div>
-              <div className="span-3"><Stat label="Fire-occurrence model" value={data.susceptibility_model.status.replace(/_/g, ' ')} meta={<span className="faint">{data.susceptibility_model.reason.slice(0, 90)}…</span>} /></div>
-            </div>
-            <div className="grid cols-12">
-              <Panel className="span-8" flush title="Active-fire detections (7 days) · NASA FIRMS" subtitle="Click a detection for its attributes, a region for its fire-weather history"
-                foot={<><span className="row" style={{ gap: 6 }}><i className="swatch" style={{ background: 'var(--dom-fire)', borderRadius: 99 }} />detection (size ∝ FRP)</span><span>Snapshot from public 7-day feeds; detection ≠ confirmed wildfire.</span></>}>
-                <div className="map-wrap" style={{ height: 480, border: 0, borderRadius: 0 }}>
-                  <GeoMap basemap="dark" overlays={overlays} onFeatureClick={(id, p) => { if (id === 'firms') setPt(p); if (id === 'regions') setSel(p.region_id) }} />
-                </div>
-              </Panel>
-              <div className="span-4 stack" style={{ gap: 16 }}>
-                <Panel title="Detections per day">
-                  {byDay.length ? <ColumnBars data={byDay.map(([k, v]) => ({ label: k.slice(5), value: v }))} color="var(--dom-fire)" /> : <div className="faint">No detections in the current 7-day window.</div>}
-                </Panel>
-                <Panel title="Selected detection">
-                  {pt ? <dl className="kv">{Object.entries(pt).filter(([k]) => !['region_id'].includes(k)).slice(0, 12).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{String(v)}</dd></Fragment>)}</dl> : <div className="faint">Click a point on the map.</div>}
-                </Panel>
-              </div>
-              <Panel className="span-5" title="Fire weather by region" subtitle="Mean HDW over the last 7 days, as a percentile of the region's own record">
-                <div className="table-wrap" style={{ maxHeight: 360 }}>
-                  <table className="data"><thead><tr><th>Region</th><th className="num">HDW (7d)</th><th className="num">Percentile</th><th className="num">FIRMS 7d</th></tr></thead>
+            <Chapter id="now" n="01" title={fr ? 'Ce qui a été détecté cette semaine' : 'What was detected this week'}
+              lede={fr ? 'Chaque point est une anomalie thermique repérée par VIIRS ou MODIS. Cliquez-en un pour ses attributs bruts.' : 'Each dot is a thermal anomaly picked up by VIIRS or MODIS. Click one for its raw attributes.'}>
+              <Facts cols={3}>
+                <Fact label={fr ? 'Détections, 7 jours' : 'Detections, 7 days'} value={data.firms.detections} origin="observed" source="NASA FIRMS" date={data.firms.acquired_at} size="lg" tone="fire" />
+                <Fact label={fr ? 'Puissance radiative totale' : 'Total radiative power'} value={fmt(data.firms.frp_total_mw, 0)} unit="MW" origin="observed" source="NASA FIRMS" />
+                <Fact label={fr ? 'Capteurs' : 'Sensors'} value={Object.keys(data.firms.by_sensor).length} note={Object.entries(data.firms.by_sensor).map(([k, v]) => `${k} ${v}`).join(' · ')} origin="observed" source="VIIRS / MODIS" />
+              </Facts>
+              <Block title={fr ? 'Détections par jour' : 'Detections per day'} note={fr ? 'Fenêtre glissante de 7 jours du flux public' : 'Rolling 7-day window of the public feed'}>
+                {byDay.length ? <ColumnBars data={byDay.map(([k, v]) => ({ label: k.slice(5), value: v }))} color="var(--fire)" /> : <p className="faint">{fr ? 'Aucune détection dans la fenêtre actuelle.' : 'No detections in the current window.'}</p>}
+              </Block>
+              <Block title={fr ? 'Détection sélectionnée' : 'Selected detection'}>
+                {pt ? <dl className="kv">{Object.entries(pt).filter(([k]) => k !== 'region_id').slice(0, 12).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{String(v)}</dd></Fragment>)}</dl>
+                  : <p className="faint" style={{ margin: 0 }}>{fr ? 'Cliquez un point sur la carte.' : 'Click a dot on the map.'}</p>}
+              </Block>
+            </Chapter>
+
+            <Chapter id="where" n="02" title={fr ? 'Où l’atmosphère est inhabituellement propice' : 'Where the air is unusually fire-prone'}
+              lede={top ? (fr ? `${prettyRegion(top[0])} est au ${fmt(top[1].hdw_percentile_in_record, 0)}e percentile de son propre historique — la valeur la plus haute du pays cette semaine.` : `${prettyRegion(top[0])} sits at the ${fmt(top[1].hdw_percentile_in_record, 0)}th percentile of its own record — the highest in the country this week.`) : undefined}>
+              <Block title={fr ? 'Météo du feu par région' : 'Fire weather by region'} note={fr ? 'Moyenne HDW sur 7 jours, en percentile de l’historique de la région. Survolez une ligne pour la repérer ; cliquez pour son historique.' : 'Mean HDW over 7 days, as a percentile of the region’s record. Hover a row to find it; click for its history.'}
+                foot={<ProvenanceTag type="derived" source="NASA POWER" />}>
+                <div className="table-wrap">
+                  <table>
+                    <thead><tr><th>{fr ? 'Région' : 'Region'}</th><th className="num">{fr ? 'HDW 7 j' : 'HDW 7 d'}</th><th className="num">Percentile</th><th className="num">{fr ? 'FIRMS 7 j' : 'FIRMS 7 d'}</th></tr></thead>
                     <tbody>{regs.map(([id, r]) => (
-                      <tr key={id} className={id === sel ? 'selected' : ''} style={{ cursor: 'pointer' }} onClick={() => setSel(id)}>
+                      <tr key={id} className={id === sel ? 'click on' : 'click'} tabIndex={0}
+                        onMouseEnter={() => setHover(id)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(id)} onBlur={() => setHover(null)}
+                        onClick={() => { setSel(id); document.getElementById('ch-history')?.scrollIntoView({ block: 'start' }) }}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { setSel(id); document.getElementById('ch-history')?.scrollIntoView({ block: 'start' }) } }}>
                         <td>{prettyRegion(id)}</td><td className="num">{fmt(r.hdw_last7_mean, 1)}</td><td className="num">{fmt(r.hdw_percentile_in_record, 0)}</td><td className="num">{data.firms.by_region[id] ?? 0}</td>
                       </tr>))}
-                    </tbody></table>
+                    </tbody>
+                  </table>
                 </div>
-              </Panel>
-              <Panel className="span-7" title={sel ? `${prettyRegion(sel)} — daily Hot-Dry-Windy index` : 'Daily Hot-Dry-Windy index'} subtitle="Proxy from NASA POWER surface daily data (Srock et al. 2018 use the lowest 500 hPa)">
-                {sel ? <Async q={w} what="fire weather" h={240}>{(r) => {
+              </Block>
+            </Chapter>
+
+            <Chapter id="history" n="03" title={sel ? (fr ? `${prettyRegion(sel)}, jour après jour` : `${prettyRegion(sel)}, day by day`) : (fr ? 'Une région, jour après jour' : 'One region, day by day')}
+              lede={fr ? 'Indice Hot-Dry-Windy quotidien sur la dernière année. Choisissez une région dans le tableau ou sur la carte.' : 'Daily Hot-Dry-Windy index over the last year. Pick a region in the table or on the map.'}>
+              {sel ? (
+                <Async q={w} what={fr ? 'la météo du feu' : 'fire weather'} h={260}>{(r) => {
                   const s = (r.series ?? []).slice(-365)
-                  return <LineChart x={s.map((p) => p.date)} height={240} formatY={(v) => v.toFixed(0)} series={[{ key: 'hdw', label: 'HDW', color: 'var(--dom-fire)', values: s.map((p) => p.hdw) }]} />
-                }}</Async> : <div className="faint" style={{ padding: 30, textAlign: 'center' }}>Select a region.</div>}
-              </Panel>
-              <Panel className="span-12" title="Method & limitations">
-                <p className="faint" style={{ marginTop: 0 }}>{data.method}</p>
-                <ul style={{ paddingLeft: 18, color: 'var(--text-2)', fontSize: 12.5 }}>{data.limitations.map((l) => <li key={l}>{l}</li>)}</ul>
-                <div className="row wrap">{data.source_datasets.map((s) => <Link key={s} className="badge neutral" to={`/data?dataset=${encodeURIComponent(s)}`}>{s}</Link>)}</div>
-              </Panel>
-            </div>
-            <div style={{ marginTop: 16 }}><Callout kind="warning">No wildfire-occurrence prediction model is offered. {data.susceptibility_model.reason}</Callout></div>
+                  return (
+                    <Block foot={<><ProvenanceTag type="derived" source="NASA POWER" date={r.record?.end} /><span>{fr ? 'Historique' : 'Record'} {r.record?.start} → {r.record?.end} · {r.record?.days} {fr ? 'jours' : 'days'}</span></>}>
+                      <Facts cols={2}>
+                        <Fact label={fr ? 'HDW moyen, 7 jours' : 'Mean HDW, 7 days'} value={fmt(r.hdw_last7_mean, 1)} origin="derived" tone="fire" />
+                        <Fact label={fr ? 'Percentile dans l’historique' : 'Percentile in record'} value={fmt(r.hdw_percentile_in_record, 0)} origin="derived" />
+                      </Facts>
+                      <div style={{ marginTop: 20 }}>
+                        <LineChart x={s.map((p) => p.date)} height={240} formatY={(v) => v.toFixed(0)} series={[{ key: 'hdw', label: 'HDW', color: 'var(--fire)', values: s.map((p) => p.hdw) }]} />
+                      </div>
+                    </Block>
+                  )
+                }}</Async>
+              ) : <div className="state"><h4>{fr ? 'Aucune région choisie' : 'No region chosen'}</h4><p>{fr ? 'Cliquez une région sur la carte ou une ligne du tableau ci-dessus.' : 'Click a region on the map or a row in the table above.'}</p></div>}
+            </Chapter>
+
+            <Chapter id="method" n="04" title={fr ? 'Comment c’est mesuré, et ce que ça ne dit pas' : 'How it is measured, and what it does not say'}>
+              <div className="method"><p>{data.method}</p><ul>{data.limitations.map((l) => <li key={l}>{l}</li>)}</ul></div>
+              <Callout kind="warning">{fr ? 'Aucun modèle de prévision d’occurrence de feux n’est proposé.' : 'No wildfire-occurrence prediction model is offered.'} {data.susceptibility_model.reason}</Callout>
+              <Block title={fr ? 'Jeux de données sources' : 'Source datasets'}>
+                <div className="row wrap">{data.source_datasets.map((s) => <Link key={s} className="tag" to={`/data?dataset=${encodeURIComponent(s)}`}>{s}</Link>)}</div>
+              </Block>
+            </Chapter>
           </>
         )
       }}</Async>
-    </div>
+      {firms.error && !f.error ? <ErrorState error={firms.error} what="FIRMS" /> : null}
+    </Stage>
   )
 }

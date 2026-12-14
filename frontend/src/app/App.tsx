@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { LoadingBlock } from '../components/ui'
 import { Shell } from './Shell'
 
@@ -19,13 +19,21 @@ const Monitoring = lazy(() => import('../features/monitoring/Monitoring'))
 const SettingsPage = lazy(() => import('../features/settings/Settings'))
 
 function NotFound() {
-  return <div className="page"><div className="state"><h4>Page not found</h4><p>Use the navigation to return to a module.</p></div></div>
+  return (
+    <div className="pad">
+      <div className="page-head">
+        <div className="ph-kicker">404</div>
+        <h1 className="ph-title">This page is not on the map.</h1>
+        <p className="ph-lede">The address does not match any TerraMind page. Open the index (top right) or go back to <Link to="/">Morocco today</Link>.</p>
+      </div>
+    </div>
+  )
 }
 
 export function App() {
   return (
     <BrowserRouter>
-      <Suspense fallback={<div className="page"><LoadingBlock h={400} /></div>}>
+      <Suspense fallback={<div className="pad"><LoadingBlock h={400} /></div>}>
         <Routes>
           <Route element={<Shell />}>
             <Route index element={<Overview />} />

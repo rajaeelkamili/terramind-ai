@@ -1,5 +1,5 @@
 // The business function of every page: the operational question it answers, the decision it supports,
-// and the scope of the evidence behind it. Rendered by <Mission k="…" /> under each page header.
+// and the scope of the evidence behind it. Read by useMission(k) and shown as the "?" line of each page head.
 export type MissionKey =
   | 'overview' | 'riskmap' | 'flood' | 'fire' | 'drought' | 'land' | 'satellite' | 'temporal'
   | 'insights' | 'data' | 'models' | 'reports' | 'monitoring' | 'settings'
