@@ -27,10 +27,10 @@ export default function Land() {
         return (
           <>
             <div className="grid cols-12" style={{ marginBottom: 16 }}>
-              <div className="span-3"><Stat label="Study area" value={a.area.name} accent="var(--accent)" meta={<span className="faint">{a.years[0]}–{a.years[a.years.length - 1]} · {a.years.length} annual composites</span>} /></div>
-              <div className="span-3"><Stat label="Vegetated at least once" value={fmt(a.area_km2.analysed_vegetated, 1)} unit="km²" accent="var(--series-3)" meta={<span className="faint">of {fmt(a.area_km2.study_area, 0)} km² study area</span>} /></div>
-              <div className="span-3"><Stat label="Significant NDVI decline" value={fmt(a.area_km2.persistent_decline, 1)} unit="km²" accent="#c8743a" meta={<span className="faint">screening signal, not a diagnosis</span>} /></div>
-              <div className="span-3"><Stat label="Significant greening" value={fmt(a.area_km2.greening, 1)} unit="km²" accent="#00a888" meta={<span className="faint">Mann–Kendall p &lt; 0.05</span>} /></div>
+              <div className="span-3"><Stat label="Study area" value={a.area.name} meta={<span className="faint">{a.years[0]}–{a.years[a.years.length - 1]} · {a.years.length} annual composites</span>} /></div>
+              <div className="span-3"><Stat label="Vegetated at least once" value={fmt(a.area_km2.analysed_vegetated, 1)} unit="km²" meta={<span className="faint">of {fmt(a.area_km2.study_area, 0)} km² study area</span>} /></div>
+              <div className="span-3"><Stat label="Significant NDVI decline" value={fmt(a.area_km2.persistent_decline, 1)} unit="km²" meta={<span className="faint">screening signal, not a diagnosis</span>} /></div>
+              <div className="span-3"><Stat label="Significant greening" value={fmt(a.area_km2.greening, 1)} unit="km²" meta={<span className="faint">Mann–Kendall p &lt; 0.05</span>} /></div>
             </div>
             <div className="grid cols-12">
               <Panel className="span-8" flush title={layer?.title ?? 'Layer'} subtitle={layer?.caveat || layer?.description}
@@ -43,12 +43,12 @@ export default function Land() {
               <div className="span-4 stack" style={{ gap: 16 }}>
                 <Panel title="NDVI by year" subtitle="Spring median composites: vegetated pixels vs bare-soil reference">
                   <LineChart x={years} height={190} formatY={(v) => v.toFixed(3)} series={[
-                    { key: 'veg', label: 'mean, vegetated pixels', color: 'var(--series-3)', values: years.map((y) => a.ndvi_mean_by_year_vegetated[y] ?? null) },
-                    { key: 'bare', label: 'median, bare soil (drift check)', color: 'var(--series-5)', values: years.map((y) => a.bare_soil_median_ndvi_by_year?.[y] ?? null) },
+                    { key: 'veg', label: 'mean, vegetated pixels', color: 'var(--series-1)', values: years.map((y) => a.ndvi_mean_by_year_vegetated[y] ?? null) },
+                    { key: 'bare', label: 'median, bare soil (drift check)', color: 'var(--series-2)', values: years.map((y) => a.bare_soil_median_ndvi_by_year?.[y] ?? null) },
                   ]} />
                 </Panel>
                 <Panel title="Vegetation Condition Index" subtitle="Mean over vegetated pixels (0 = worst year in record, 100 = best)">
-                  <Bars max={100} format={(v) => v.toFixed(0)} items={years.map((y) => ({ label: y, value: a.vci_mean_by_year_vegetated[y] ?? null, color: 'var(--series-3)' }))} />
+                  <Bars max={100} format={(v) => v.toFixed(0)} items={years.map((y) => ({ label: y, value: a.vci_mean_by_year_vegetated[y] ?? null, color: 'var(--dom-land)' }))} />
                 </Panel>
               </div>
               <Panel className="span-12" title="Method & interpretation caveats">

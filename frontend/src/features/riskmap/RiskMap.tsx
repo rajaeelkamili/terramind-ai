@@ -5,7 +5,9 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { OriginBadge, fmt, prettyRegion } from '../../components/ui'
 import { useFirms, useLayers, useRegionsGeo } from '../../hooks/useApi'
 import { GeoMap, LegendScale, type Basemap, type GeoOverlay, type RasterOverlay } from '../../maps/GeoMap'
+import { BASEMAP_LABEL } from '../../maps/basemaps'
 import { api } from '../../services/api'
+import { DIVERGING_RAMP } from '../../charts/scales'
 import type { MapLayer } from '../../types/api'
 
 const DOMAIN_LABEL: Record<string, string> = { shared: 'Reference', flood: 'Flood', drought: 'Drought', fire: 'Fire', land_degradation: 'Land degradation' }
@@ -91,7 +93,7 @@ export default function RiskMap() {
 
   return (
     <div className="page full" style={{ position: 'relative', height: '100%' }}>
-      <GeoMap basemap={basemap} rasters={rasters} overlays={overlays} onClick={onMapClick} bounds={focus ? [[focus[0], focus[1]], [focus[2], focus[3]]] : undefined} />
+      <GeoMap ticks="top" basemap={basemap} rasters={rasters} overlays={overlays} onClick={onMapClick} bounds={focus ? [[focus[0], focus[1]], [focus[2], focus[3]]] : undefined} />
 
       {/* Layer control */}
       <div className="map-overlay rm-layers" style={{ left: 14, top: 14, width: 330, maxHeight: 'calc(100% - 28px)', overflow: 'auto' }}>
@@ -101,7 +103,7 @@ export default function RiskMap() {
         </div>
         <div style={{ padding: '0 14px 10px' }}>
           <div className="seg" role="group" aria-label="Basemap" style={{ marginBottom: 10 }}>
-            {(['dark', 'satellite', 'none'] as Basemap[]).map((b) => <button key={b} aria-pressed={basemap === b} onClick={() => setBasemap(b)}>{b === 'satellite' ? 'S2 cloudless' : b}</button>)}
+            {(['dark', 'satellite', 'none'] as Basemap[]).map((b) => <button key={b} aria-pressed={basemap === b} onClick={() => setBasemap(b)}>{BASEMAP_LABEL[b]}</button>)}
           </div>
           {layers.isLoading && <div className="faint">Loading layers…</div>}
           {layers.error && <div className="faint">Layer registry unavailable.</div>}
@@ -171,7 +173,7 @@ export default function RiskMap() {
           {activeLegend.map((l) => (
             <div key={l.id}>
               <div style={{ fontSize: 12, marginBottom: 5 }}>{l.id === 'drought.spi3' ? (indicator === 't_anom' ? 'Temperature anomaly (°C)' : indicator.toUpperCase()) : l.title}</div>
-              <LegendScale palette={l.id === 'drought.spi3' ? [[0, '#c8743a'], [0.5, '#3b4757'], [1, '#338ced']] : l.legend.palette} vmin={l.id === 'drought.spi3' ? -2 : l.legend.vmin} vmax={l.id === 'drought.spi3' ? 2 : l.legend.vmax} units={l.units} discrete={l.legend.discrete} />
+              <LegendScale palette={l.id === 'drought.spi3' ? DIVERGING_RAMP : l.legend.palette} vmin={l.id === 'drought.spi3' ? -2 : l.legend.vmin} vmax={l.id === 'drought.spi3' ? 2 : l.legend.vmax} units={l.units} discrete={l.legend.discrete} />
             </div>
           ))}
         </div>

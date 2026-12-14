@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { spiColor } from '../../charts/scales'
+import { DIVERGING_RAMP, spiColor } from '../../charts/scales'
 import { api } from '../../services/api'
 import type { DroughtRegion } from '../../types/api'
 import { Link } from 'react-router-dom'
@@ -10,10 +10,10 @@ import { useDrought, useDroughtRegion, useForecast, useRegionsGeo } from '../../
 import { GeoMap, type GeoOverlay } from '../../maps/GeoMap'
 
 const DRY_WET = [
-  { from: -10, to: -2, color: 'rgba(200,116,58,0.20)', label: 'extremely dry' },
-  { from: -2, to: -1.5, color: 'rgba(200,116,58,0.12)' },
-  { from: -1.5, to: -1, color: 'rgba(200,116,58,0.06)' },
-  { from: 1, to: 10, color: 'rgba(51,140,237,0.07)' },
+  { from: -10, to: -2, color: 'rgba(158,61,43,0.16)', label: 'extremely dry' },
+  { from: -2, to: -1.5, color: 'rgba(158,61,43,0.10)' },
+  { from: -1.5, to: -1, color: 'rgba(158,61,43,0.05)' },
+  { from: 1, to: 10, color: 'rgba(31,107,98,0.07)' },
 ]
 
 export default function Drought() {
@@ -44,15 +44,15 @@ export default function Drought() {
       <Async q={d} what="drought indicators" h={300}>{(data) => (
         <>
           <div className="grid cols-12" style={{ marginBottom: 16 }}>
-            <div className="span-3"><Stat label="Latest complete month" value={rows[0]?.[1].latest_month?.slice(0, 7) ?? '—'} accent="var(--accent)" meta={<span className="faint">generated {data.generated_at.slice(0, 10)}</span>} /></div>
-            <div className="span-3"><Stat label="Regions with SPI-3 ≤ −1" value={`${dryCount} / ${rows.length}`} accent="#c8743a" meta={<span className="faint">moderately dry or worse</span>} /></div>
-            <div className="span-3"><Stat label="National mean SPI-12" value={fmt(natLast?.spi12_mean, 2)} accent="var(--series-1)" meta={<span className="faint">{natLast?.month ?? ''} · unweighted mean of regions</span>} /></div>
-            <div className="span-3"><Stat label="Best precipitation forecaster" value={fc.data?.best_model ?? '—'} accent="var(--origin-model)" meta={<span className="faint">MAE skill vs climatology {fc.data ? fmt(fc.data.mae_skill_vs_climatology[fc.data.best_model] * 100, 1) : '—'}%</span>} /></div>
+            <div className="span-3"><Stat label="Latest complete month" value={rows[0]?.[1].latest_month?.slice(0, 7) ?? '—'} meta={<span className="faint">generated {data.generated_at.slice(0, 10)}</span>} /></div>
+            <div className="span-3"><Stat label="Regions with SPI-3 ≤ −1" value={`${dryCount} / ${rows.length}`} meta={<span className="faint">moderately dry or worse</span>} /></div>
+            <div className="span-3"><Stat label="National mean SPI-12" value={fmt(natLast?.spi12_mean, 2)} meta={<span className="faint">{natLast?.month ?? ''} · unweighted mean of regions</span>} /></div>
+            <div className="span-3"><Stat label="Best precipitation forecaster" value={fc.data?.best_model ?? '—'} meta={<span className="faint">MAE skill vs climatology {fc.data ? fmt(fc.data.mae_skill_vs_climatology[fc.data.best_model] * 100, 1) : '—'}%</span>} /></div>
           </div>
           <div className="grid cols-12">
             <Panel className="span-7" flush title="Regional SPI" subtitle="Click a region for its history"
               tools={<div className="seg">{(['spi3', 'spi12'] as const).map((k) => <button key={k} aria-pressed={ind === k} onClick={() => setInd(k)}>{k.toUpperCase().replace('SPI', 'SPI-')}</button>)}</div>}
-              foot={<><span className="row" style={{ gap: 6 }}><i className="swatch" style={{ background: '#c8743a' }} />dry</span><span className="row" style={{ gap: 6 }}><i className="swatch" style={{ background: '#3b4757' }} />normal</span><span className="row" style={{ gap: 6 }}><i className="swatch" style={{ background: '#338ced' }} />wet</span><Link to="/map">Month-by-month on the risk map →</Link></>}>
+              foot={<><span className="row" style={{ gap: 6 }}><i className="swatch" style={{ background: DIVERGING_RAMP[0][1] }} />dry</span><span className="row" style={{ gap: 6 }}><i className="swatch" style={{ background: DIVERGING_RAMP[2][1] }} />normal</span><span className="row" style={{ gap: 6 }}><i className="swatch" style={{ background: DIVERGING_RAMP[4][1] }} />wet</span><Link to="/map">Month-by-month on the risk map →</Link></>}>
               <div className="map-wrap" style={{ height: 460, border: 0, borderRadius: 0 }}>
                 <GeoMap overlays={overlays} onFeatureClick={(id, p) => id === 'regions' && setSel(p.region_id)} />
               </div>
@@ -78,13 +78,13 @@ export default function Drought() {
                     series={[{ key: 'spi3', label: 'SPI-3', color: 'var(--series-1)', values: s.map((p) => p.spi3) }, { key: 'spi12', label: 'SPI-12', color: 'var(--series-2)', values: s.map((p) => p.spi12) }]} />
                 }}</Async>
               ) : (
-                <LineChart x={nat.slice(-240).map((p) => p.month)} zeroLine bands={DRY_WET} height={260} series={[{ key: 'n', label: 'SPI-12 national mean', color: 'var(--series-1)', values: nat.slice(-240).map((p) => p.spi12_mean) }]} />
+                <LineChart x={nat.slice(-240).map((p) => p.month)} zeroLine bands={DRY_WET} height={260} series={[{ key: 'n', label: 'SPI-12 national mean', color: 'var(--dom-drought)', values: nat.slice(-240).map((p) => p.spi12_mean) }]} />
               )}
             </Panel>
             <Panel className="span-12" title={`Drought evolution — ${ind === 'spi3' ? 'SPI-3' : 'SPI-12'} by region and month`}
               subtitle="Hovmöller diagram, last 10 years · regions sorted from driest to wettest current value · hatched = no value (data latency or arid month)"
               tools={<div className="seg">{(['spi3', 'spi12'] as const).map((k) => <button key={k} aria-pressed={ind === k} onClick={() => setInd(k)}>{k.toUpperCase().replace('SPI', 'SPI-')}</button>)}</div>}
-              foot={<><OriginBadge origin="derived" /><span className="row" style={{ gap: 8 }}><span>−2 dry</span><span className="legend-bar" style={{ width: 160, background: 'linear-gradient(90deg,#c8743a,#8a5a3c 25%,#3b4757 50%,#2a6db0 75%,#338ced)' }} /><span>+2 wet</span></span><span>Click a row to open the region’s history above.</span></>}>
+              foot={<><OriginBadge origin="derived" /><span className="row" style={{ gap: 8 }}><span>−2 dry</span><span className="legend-bar" style={{ width: 160, background: `linear-gradient(90deg, ${DIVERGING_RAMP.map(([t, c]) => `${c} ${t * 100}%`).join(', ')})` }} /><span>+2 wet</span></span><span>Click a row to open the region’s history above.</span></>}>
               <Hovmoller ids={rows.map(([id]) => id)} ind={ind} sel={sel} onSelect={setSel} />
             </Panel>
             <Panel className="span-7" title="Monthly precipitation forecasting benchmark" subtitle={fc.data ? `${fc.data.task} · temporal hold-out` : ''}

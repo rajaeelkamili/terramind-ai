@@ -53,7 +53,7 @@ export default function Temporal() {
             <Panel className="span-6" title="Daily Hot-Dry-Windy index" subtitle="Last 365 days" foot={<OriginBadge origin="derived" />}>
               <Async q={f} what="fire weather" h={170}>{(fw) => {
                 const ss = (fw.series ?? []).slice(-365)
-                return <LineChart x={ss.map((p) => p.date)} height={170} formatY={(v) => v.toFixed(0)} series={[{ key: 'h', label: 'HDW', color: 'var(--series-5)', values: ss.map((p) => p.hdw) }]} />
+                return <LineChart x={ss.map((p) => p.date)} height={170} formatY={(v) => v.toFixed(0)} series={[{ key: 'h', label: 'HDW', color: 'var(--dom-fire)', values: ss.map((p) => p.hdw) }]} />
               }}</Async>
             </Panel>
             {(r.unreliable_months_fraction_spi3 ?? 0) > 0.3 && <div className="span-12"><Callout kind="warning">This region has many months with near-zero precipitation; SPI is statistically fragile there and should be read alongside raw totals.</Callout></div>}

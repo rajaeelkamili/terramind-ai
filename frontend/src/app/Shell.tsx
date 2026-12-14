@@ -1,26 +1,28 @@
 import clsx from 'clsx'
 import {
-  Activity, BarChart3, Bell, BookOpenText, BrainCircuit, ChevronsLeft, Clock3, CloudRain, Database, Flame, FlaskConical, Globe2,
-  LayoutDashboard, Mountain, Satellite, Search, Settings, Sprout, Waves,
+  Activity, BarChart3, Bell, BookOpenText, ChevronsLeft, Clock3, Database, FlaskConical, Lightbulb, MapPin, Menu,
+  Satellite, Search, Settings, X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, useDatasets, useHealth, useInsights, useLayers, useRegions } from '../hooks/useApi'
+import { IcoAtlas, IcoBriefing, IcoDrought, IcoFire, IcoFlood, IcoLand, TerraMark } from '../components/icons'
 import { useI18n } from './i18n'
+import { MISSIONS, type MissionKey } from './missions'
 
 export const NAV: { group: string; items: { to: string; key: string; icon: ReactNode; tag?: string }[] }[] = [
   { group: 'g_intel', items: [
-    { to: '/', key: 'overview', icon: <LayoutDashboard /> },
-    { to: '/map', key: 'riskmap', icon: <Globe2 /> },
-    { to: '/flood', key: 'flood', icon: <Waves />, tag: 'P1' },
-    { to: '/fire', key: 'fire', icon: <Flame /> },
-    { to: '/drought', key: 'drought', icon: <CloudRain /> },
-    { to: '/land', key: 'land', icon: <Sprout /> },
+    { to: '/', key: 'overview', icon: <IcoBriefing /> },
+    { to: '/map', key: 'riskmap', icon: <IcoAtlas /> },
+    { to: '/flood', key: 'flood', icon: <IcoFlood />, tag: 'P1' },
+    { to: '/fire', key: 'fire', icon: <IcoFire /> },
+    { to: '/drought', key: 'drought', icon: <IcoDrought /> },
+    { to: '/land', key: 'land', icon: <IcoLand /> },
   ] },
   { group: 'g_explore', items: [
     { to: '/satellite', key: 'satellite', icon: <Satellite /> },
     { to: '/temporal', key: 'temporal', icon: <Clock3 /> },
-    { to: '/insights', key: 'insights', icon: <BrainCircuit /> },
+    { to: '/insights', key: 'insights', icon: <Lightbulb /> },
   ] },
   { group: 'g_science', items: [
     { to: '/data', key: 'data', icon: <Database /> },
@@ -32,16 +34,6 @@ export const NAV: { group: string; items: { to: string; key: string; icon: React
     { to: '/settings', key: 'settings', icon: <Settings /> },
   ] },
 ]
-
-function Logo() {
-  return (
-    <svg className="brand-mark" viewBox="0 0 64 64" aria-hidden>
-      <circle cx="32" cy="32" r="22" fill="none" stroke="#18C6B0" strokeWidth="3" />
-      <path d="M10 32h44M32 10c-8 8-8 36 0 44M32 10c8 8 8 36 0 44" fill="none" stroke="#38BDF8" strokeWidth="2" opacity=".7" />
-      <circle cx="43" cy="22" r="4.5" fill="#F5B942" />
-    </svg>
-  )
-}
 
 function GlobalSearch() {
   const { t } = useI18n()
@@ -130,36 +122,42 @@ function Notifications() {
 }
 
 const TITLES: Record<string, [string, string]> = {
-  '/': ['overview', 'Intelligence'], '/map': ['riskmap', 'Geospatial workspace'], '/flood': ['flood', 'Priority module'], '/fire': ['fire', 'Risk domain'],
-  '/drought': ['drought', 'Risk domain'], '/land': ['land', 'Risk domain'], '/satellite': ['satellite', 'Exploration'], '/temporal': ['temporal', 'Exploration'],
-  '/insights': ['insights', 'Evidence-bound'], '/data': ['data', 'Catalog & provenance'], '/models': ['models', 'Experiments & registry'],
-  '/reports': ['reports', 'Structured outputs'], '/monitoring': ['monitoring', 'Technical health'], '/settings': ['settings', 'Platform'],
+  '/': ['overview', '01 · Intelligence'], '/map': ['riskmap', '01 · Atlas workspace'], '/flood': ['flood', '01 · Priority module'], '/fire': ['fire', '01 · Risk domain'],
+  '/drought': ['drought', '01 · Risk domain'], '/land': ['land', '01 · Risk domain'], '/satellite': ['satellite', '02 · Exploration'], '/temporal': ['temporal', '02 · Exploration'],
+  '/insights': ['insights', '02 · Evidence-bound'], '/data': ['data', '03 · Catalog & provenance'], '/models': ['models', '03 · Experiments & registry'],
+  '/reports': ['reports', '03 · Structured outputs'], '/monitoring': ['monitoring', '04 · Technical health'], '/settings': ['settings', '04 · Platform'],
 }
+
+/** Extent of the 12 ADM1 regions, computed from data/regions/morocco_adm1.geojson (geoBoundaries). */
+const EXTENT = ['20°46′N – 35°55′N', '17°06′W – 1°00′W']
 
 export function Shell() {
   const { t } = useI18n()
   const [collapsed, setCollapsed] = useState(localStorage.getItem('tm.nav') === 'c')
+  const [navOpen, setNavOpen] = useState(false)
   const loc = useLocation()
   const health = useHealth()
   const { user } = useAuth()
   const nav = useNavigate()
   const [title, eyebrow] = TITLES[loc.pathname] ?? ['notfound', '']
+  const domain = MISSIONS[title as MissionKey]?.domain ?? 'platform'
   const demo = health.data?.data_mode === 'demo'
-  useEffect(() => { document.title = `${t(title)} · TerraMind AI` }, [title, t])
+  const apiOk = health.data?.status === 'ok'
+  useEffect(() => { document.title = `${t(title)} · TerraMind` }, [title, t])
   return (
-    <div className={clsx('shell', collapsed && 'collapsed')}>
-      <aside className="sidebar" aria-label="Main navigation">
-        <div className="brand">
-          <Logo />
+    <div className={clsx('shell', collapsed && 'collapsed', navOpen && 'nav-open')} onClick={(e) => { if (navOpen && e.target === e.currentTarget) setNavOpen(false) }}>
+      <aside className="sidebar on-dark" aria-label="Main navigation">
+        <NavLink to="/" className="brand" aria-label="TerraMind — briefing">
+          <TerraMark className="brand-mark" />
           <div className="brand-text">
-            <div className="brand-name">Terra<em>Mind</em> AI</div>
-            <div className="brand-sub">Earth Observation Intelligence</div>
+            <div className="brand-name">Terra<em>mind</em></div>
+            <div className="brand-sub">Living Earth Atlas · MA</div>
           </div>
-        </div>
-        <nav className="nav">
-          {NAV.map((g) => (
+        </NavLink>
+        <nav className="nav" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) setNavOpen(false) }}>
+          {NAV.map((g, gi) => (
             <div key={g.group}>
-              <div className="nav-group">{t(g.group)}</div>
+              <div className="nav-group"><span className="num">{String(gi + 1).padStart(2, '0')}</span>{t(g.group)}</div>
               {g.items.map((i) => (
                 <NavLink key={i.to} to={i.to} end={i.to === '/'} title={t(i.key)} className={({ isActive }) => clsx(isActive && 'active')}>
                   {i.icon}<span>{t(i.key)}</span>{i.tag && <em className="nav-tag">{i.tag}</em>}
@@ -169,33 +167,37 @@ export function Shell() {
           ))}
         </nav>
         <div className="sidebar-foot">
+          <div className="sidebar-coords" title="Extent of the 12 regional boundaries (geoBoundaries ADM1)">MAR · ADM1 · EPSG:4326<br />{EXTENT[0]}<br />{EXTENT[1]}</div>
           <button className="collapse-btn" onClick={() => { setCollapsed((c) => !c); localStorage.setItem('tm.nav', collapsed ? 'o' : 'c') }} aria-label="Toggle navigation">
-            <ChevronsLeft style={{ transform: collapsed ? 'rotate(180deg)' : undefined, transition: 'transform .2s' }} />
+            <ChevronsLeft style={{ transform: collapsed ? 'rotate(180deg)' : undefined, transition: 'transform .25s' }} />
             {!collapsed && <span>{t('collapse')}</span>}
           </button>
         </div>
       </aside>
       <div className="main">
         <header className="topbar">
+          <button className="icon-btn menu-btn" onClick={() => setNavOpen((o) => !o)} aria-label="Open navigation" aria-expanded={navOpen}>
+            {navOpen ? <X /> : <Menu />}
+          </button>
           <div className="crumbs">
             <span className="eyebrow">{eyebrow}</span>
             <h1>{t(title)}</h1>
           </div>
+          <span className="geo-context" title="Geographic scope of every analysis in this workspace"><MapPin />Morocco · 12 regions</span>
           <div className="spacer" />
           <GlobalSearch />
           <span className={clsx('mode-pill', demo && 'demo')} title={demo ? 'Synthetic demonstration datasets only' : 'Results come from real ingested datasets; each result shows its origin'}>
             <i />{demo ? t('demo') : t('real')}
           </span>
-          <span className="mode-pill" title="API status">
-            <Mountain style={{ width: 13, height: 13 }} />
-            {health.isLoading ? 'API…' : health.data?.status === 'ok' ? `API ${health.data.version}` : 'API offline'}
+          <span className={clsx('mode-pill api', !health.isLoading && !apiOk && 'bad')} title="API status, from /health">
+            <i />{health.isLoading ? 'API…' : apiOk ? `API ${health.data!.version}` : 'API offline'}
           </span>
           <Notifications />
           <button className="avatar" onClick={() => nav('/settings')} aria-label="Profile and settings" title={user ? `${user.email} (${user.role})` : 'Sign in'}>
             {user ? user.email.slice(0, 2).toUpperCase() : 'IN'}
           </button>
         </header>
-        <main className="content" id="content">
+        <main className="content" id="content" data-domain={domain}>
           <Outlet />
         </main>
       </div>

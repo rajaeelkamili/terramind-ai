@@ -30,14 +30,17 @@ function niceTicks(min: number, max: number, n = 5) {
 }
 
 export function LineChart({
-  x, series, height = 240, yLabel, zeroLine, bands, formatX = (s) => s, formatY = (v) => v.toFixed(2), area,
+  x, series, height = 240, yLabel, zeroLine, bands, formatX = (s) => s, formatY = (v) => v.toFixed(2), area, annotations,
 }: {
+  /** editorial call-outs pinned to a data point of series 0 (index into x) */
+  annotations?: { i: number; label: string; align?: 'left' | 'right'; row?: number }[]
   x: string[]; series: Series[]; height?: number; yLabel?: string; zeroLine?: boolean
   bands?: { from: number; to: number; color: string; label?: string }[]; formatX?: (s: string) => string; formatY?: (v: number) => string; area?: boolean
 }) {
   const { setRef, w } = useWidth()
   const [hover, setHover] = useState<number | null>(null)
-  const m = { l: 44, r: 14, t: 10, b: 26 }
+  const rows = annotations?.length ? Math.max(...annotations.map((a) => a.row ?? 0)) + 1 : 0
+  const m = { l: 44, r: 14, t: rows ? 18 + rows * 14 : 10, b: 26 }
   const iw = w - m.l - m.r
   const ih = height - m.t - m.b
   const all = series.flatMap((s) => s.values).filter((v): v is number => v !== null && Number.isFinite(v))
@@ -101,8 +104,21 @@ export function LineChart({
           <path d={`${paths[0]}L${sx(x.length - 1)},${sy(Math.max(lo, 0))}L${sx(0)},${sy(Math.max(lo, 0))}Z`} fill={series[0].color} opacity={0.12} />
         )}
         {series.map((s, k) => (
-          <path key={s.key} d={paths[k]} fill="none" stroke={s.color} strokeWidth={2} strokeDasharray={s.dashed ? '5 4' : undefined} strokeLinejoin="round" strokeLinecap="round" />
+          <path key={s.key + w} d={paths[k]} fill="none" stroke={s.color} strokeWidth={k === 0 ? 1.8 : 1.5} strokeDasharray={s.dashed ? '5 4' : undefined} strokeLinejoin="round" strokeLinecap="round"
+            className={s.dashed ? undefined : 'series-line'} pathLength={s.dashed ? undefined : 1} />
         ))}
+        {annotations?.map((a) => {
+          const v = series[0]?.values[a.i]
+          if (v === null || v === undefined || !Number.isFinite(v)) return null
+          const cx = sx(a.i), cy = sy(v), right = a.align === 'right' || (a.align !== 'left' && cx > w * 0.6)
+          return (
+            <g key={a.i + a.label} className="annot">
+              <line x1={cx} x2={cx} y1={cy - 6} y2={12 + (a.row ?? 0) * 14 - 2} />
+              <circle cx={cx} cy={cy} r={3.5} fill="var(--surface-1)" stroke="var(--text-1)" strokeWidth={1.2} />
+              <text x={right ? cx - 6 : cx + 6} y={12 + (a.row ?? 0) * 14} textAnchor={right ? 'end' : 'start'}>{a.label}</text>
+            </g>
+          )
+        })}
         {hover !== null && (
           <g>
             <line x1={sx(hover)} x2={sx(hover)} y1={m.t} y2={m.t + ih} stroke="var(--text-3)" strokeDasharray="2 3" />

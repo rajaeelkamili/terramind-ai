@@ -21,19 +21,19 @@ from data_engineering.geospatial.raster import GridSpec, colorize, reproject_to_
 
 from ..core.config import get_settings
 
-PALETTES = {
-    "water": [(0, "#0b1728"), (1, "#38bdf8")],
-    "binary_water": [(0, "#000000"), (1, "#38bdf8")],
-    "susceptibility": [(0, "#0e2a3b"), (0.25, "#16697a"), (0.5, "#18c6b0"), (0.75, "#f5b942"), (1, "#ef6461")],
-    "elevation": [(0, "#0f2a2e"), (0.35, "#2f5d50"), (0.65, "#a08a5c"), (1, "#f2e8d5")],
-    "ndvi": [(0, "#7a5230"), (0.3, "#c9a66b"), (0.5, "#d8d47a"), (0.75, "#76d7a5"), (1, "#1f7a4d")],
-    "mndwi": [(0, "#4a3b2a"), (0.45, "#a08a5c"), (0.5, "#dbe8f0"), (1, "#0b6ea8")],
-    "precip": [(0, "#101e30"), (0.5, "#2f7bbf"), (1, "#a3e4ff")],
-    "trend": [(0, "#c8743a"), (0.5, "#3b4757"), (1, "#00a888")],  # diverging: decline (brown) – neutral – greening (teal)
-    "spi": [(0, "#c8743a"), (0.5, "#3b4757"), (1, "#338ced")],  # diverging: dry – normal – wet
-    "slope": [(0, "#101e30"), (1, "#f5b942")],
-    "hand": [(0, "#38bdf8"), (0.3, "#16697a"), (1, "#101e30")],
-    "frequency": [(0, "#101e30"), (1, "#38bdf8")],
+PALETTES = {  # same stops as frontend/src/charts/scales.ts ("Living Earth Atlas" identity)
+    "water": [(0, "#14231f"), (1, "#7cc4ba")],
+    "binary_water": [(0, "#000000"), (1, "#7cc4ba")],
+    "susceptibility": [(0, "#1a2b26"), (0.25, "#6c9b78"), (0.5, "#d6ae55"), (0.75, "#d77b48"), (1, "#b84b42")],  # risk classes low → critical
+    "elevation": [(0, "#14231f"), (0.35, "#3e5a48"), (0.65, "#a99069"), (1, "#f2efe6")],
+    "ndvi": [(0, "#8a6142"), (0.3, "#c9a77a"), (0.5, "#d7cf8f"), (0.75, "#7fa77a"), (1, "#2f6b4f")],
+    "mndwi": [(0, "#5a4532"), (0.45, "#a99069"), (0.5, "#e8e4d8"), (1, "#1f6b62")],
+    "precip": [(0, "#14231f"), (0.5, "#3f8579"), (1, "#bfe3da")],
+    "trend": [(0, "#9a4a2c"), (0.5, "#a9aaa2"), (1, "#2f6b4f")],  # diverging: decline (clay) – neutral – greening (forest)
+    "spi": [(0, "#9e3d2b"), (0.25, "#d0845e"), (0.5, "#a9aaa2"), (0.75, "#5fa197"), (1, "#1f6b62")],  # dry – normal – wet
+    "slope": [(0, "#14231f"), (1, "#c99a52")],
+    "hand": [(0, "#7cc4ba"), (0.3, "#3f8579"), (1, "#14231f")],
+    "frequency": [(0, "#14231f"), (1, "#7cc4ba")],
 }
 
 
