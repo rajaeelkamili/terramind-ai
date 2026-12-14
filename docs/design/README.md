@@ -21,6 +21,12 @@ camera: Rif → High Atlas → Drâa → Saharan south); the graticule is hidden
 All motion (camera tour, pulses, flames, waves) stops under `prefers-reduced-motion`; the tour then shows its
 `still` view (the High Atlas) at once, relief included.
 
+**Fire in 3D columns.** In chapter 1 of the Fire page, a toggle in the map caption switches the FIRMS dots to
+3D columns: detections counted per 25 km hexagon (`maps/hexbin.ts`, a plain count, provenance *derived*), height
+linear in the count so columns compare honestly, colour on the fire-weather ramp, camera tilted 55°. Every
+detection lands in exactly one hexagon (unit-tested); the map keeps framing the whole country so isolated southern
+detections stay visible. Native MapLibre `fill-extrusion`, no deck.gl. Hidden on mobile with the map caption.
+
 ## Principles
 - **Lime plaster, bitumen ink, one earth pigment per hazard.** Paper #f2eee8, ink #2a2420. Flood = deep oued blue,
   fire = burnt clay, drought = ochre, land = argan olive. AI explanations alone use indigo. There is no alert red and

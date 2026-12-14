@@ -5,10 +5,11 @@ import { Fragment, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ColumnBars, LineChart } from '../../charts/charts'
 import { HEAT_RAMP } from '../../charts/scales'
-import { Block, Chapter, Fact, Facts, Legend, PageHead, ProvenanceTag, Stage } from '../../components/kit'
+import { Block, Chapter, Fact, Facts, Legend, PageHead, ProvenanceTag, Seg, Stage } from '../../components/kit'
 import { Async, Callout, ErrorState, fmt, prettyRegion, useMission } from '../../components/ui'
 import { useFire, useFireRegion, useFirms, useRegionsGeo } from '../../hooks/useApi'
 import { GeoMap, type GeoOverlay } from '../../maps/GeoMap'
+import { hexBins } from '../../maps/hexbin'
 import { regionBounds, withValues } from '../../maps/regions'
 import { useI18n } from '../../app/i18n'
 
@@ -24,6 +25,11 @@ export default function Fire() {
   const [hover, setHover] = useState<string | null>(null)
   const [pt, setPt] = useState<Record<string, any> | null>(null)
   const w = useFireRegion(sel)
+  // chapter 1 can show the detections as 3D columns: counts per 25 km hexagon (a derived summary of the same points)
+  const [view, setView] = useState<'points' | 'columns'>('points')
+  const bins = useMemo(() => (firms.data ? hexBins(firms.data, 25) : null), [firms.data])
+  const binMax = useMemo(() => Math.max(1, ...(bins?.features.map((f) => f.properties.count) ?? [1])), [bins])
+  const cols = view === 'columns' && chapter === 'now' && !!bins
 
   const pct = useMemo(() => Object.fromEntries(Object.entries(f.data?.regions ?? {}).map(([k, r]) => [k, r.hdw_percentile_in_record])), [f.data])
   const overlays: GeoOverlay[] = useMemo(() => {
@@ -32,9 +38,10 @@ export default function Fire() {
     const weather = chapter === 'where' || chapter === 'history'
     if (weather && f.data) o.push({ id: 'regions', data: withValues(geo.data, 'pct', pct), kind: 'choropleth', property: 'pct', ramp: 'heat', origin: 'derived', opacity: 0.72, selectedId: hover ?? sel })
     else o.push({ id: 'regions', data: geo.data, kind: 'outline', selectedId: hover ?? sel })
-    if (firms.data && chapter !== 'method') o.push({ id: 'firms', data: firms.data, kind: 'points', opacity: weather ? 0.55 : 0.95 })
+    if (cols) o.push({ id: 'hex', data: bins, kind: 'columns', property: 'count', origin: 'derived', vmax: binMax, heightPerUnit: Math.round(160000 / binMax), opacity: 0.92 })
+    else if (firms.data && chapter !== 'method') o.push({ id: 'firms', data: firms.data, kind: 'points', opacity: weather ? 0.55 : 0.95 })
     return o
-  }, [geo.data, firms.data, f.data, pct, chapter, sel, hover])
+  }, [geo.data, firms.data, f.data, pct, chapter, sel, hover, cols, bins, binMax])
   const bounds = chapter === 'history' && sel ? regionBounds(geo.data, sel) : undefined
 
   const chapters = [
@@ -46,13 +53,16 @@ export default function Fire() {
 
   const caption = chapter === 'where' || chapter === 'history'
     ? <><div className="sc-title">{fr ? 'Percentile HDW, 7 derniers jours' : 'HDW percentile, last 7 days'}</div><Legend ramp={HEAT_RAMP} lo="0" mid="50" hi="100" origin="derived" /><div className="faint" style={{ marginTop: 6 }}>{fr ? 'Rang dans l’historique propre à chaque région · points : détections FIRMS' : 'Rank within each region’s own record · dots: FIRMS detections'}</div></>
-    : <><div className="sc-title">{fr ? 'Détections FIRMS, 7 jours' : 'FIRMS detections, 7 days'}</div><span className="row" style={{ gap: 8 }}><i className="swatch" style={{ background: 'var(--fire)', borderRadius: 99 }} />{fr ? 'anomalie thermique (taille ∝ PRF)' : 'thermal anomaly (size ∝ FRP)'}</span></>
+    : <><div className="sc-title"><span>{fr ? 'Détections FIRMS, 7 jours' : 'FIRMS detections, 7 days'}</span>{chapter === 'now' && <Seg size="sm" label={fr ? 'Affichage' : 'View'} value={view} onChange={setView} options={[['points', fr ? 'Points' : 'Dots'], ['columns', fr ? 'Colonnes 3D' : '3D columns']]} />}</div>
+      {cols
+        ? <><Legend ramp={HEAT_RAMP} lo="1" hi={String(binMax)} origin="derived" /><div className="faint" style={{ marginTop: 6 }}>{fr ? 'Nombre de détections par hexagone de 25 km — hauteur proportionnelle au nombre' : 'Detections per 25 km hexagon — height proportional to the count'}</div></>
+        : <span className="row" style={{ gap: 8 }}><i className="swatch" style={{ background: 'var(--fire)', borderRadius: 99 }} />{fr ? 'anomalie thermique (taille ∝ PRF)' : 'thermal anomaly (size ∝ FRP)'}</span>}</>
 
   return (
     <Stage hazard="fire" active={chapter} onActive={setChapter} chapters={chapters} mapCaption={caption}
-      map={<GeoMap overlays={overlays} bounds={bounds} padding={40}
+      map={<GeoMap overlays={overlays} bounds={bounds} padding={40} pitch={cols ? 55 : 0}
         onFeatureClick={(id, p) => { if (id === 'firms') { setPt(p); setChapter('now') } if (id === 'regions') setSel(p.region_id) }}
-        tooltip={(id, p) => id === 'regions' ? <><div className="t-title">{prettyRegion(p.region_id)}</div>{p.pct != null && <div className="t-row">HDW percentile <b>{fmt(p.pct, 0)}</b></div>}</> : id === 'firms' ? <><div className="t-title">{p.acq_date ?? 'FIRMS'}</div>{p.frp != null && <div className="t-row">FRP <b>{p.frp} MW</b></div>}</> : null} />}
+        tooltip={(id, p) => id === 'hex' ? <><div className="t-title">{fr ? `${p.count} détection${p.count > 1 ? 's' : ''}` : `${p.count} detection${p.count > 1 ? 's' : ''}`}</div><div className="t-row">{fr ? 'PRF max' : 'max FRP'} <b>{p.frp_max} MW</b></div><div className="t-row faint">{fr ? 'hexagone de 25 km, 7 jours' : '25 km hexagon, 7 days'}</div></> : id === 'regions' ? <><div className="t-title">{prettyRegion(p.region_id)}</div>{p.pct != null && <div className="t-row">HDW percentile <b>{fmt(p.pct, 0)}</b></div>}</> : id === 'firms' ? <><div className="t-title">{p.acq_date ?? 'FIRMS'}</div>{p.frp != null && <div className="t-row">FRP <b>{p.frp} MW</b></div>}</> : null} />}
       head={<PageHead kicker={<><i className="kchip" />{fr ? 'Feux de forêt' : 'Wildfire'}</>}
         title={fr ? <>Le feu, <em>vu de l’espace</em></> : <>Fire, <em>seen from space</em></>}
         lede={fr ? 'Chaque point est une chaleur anormale repérée par satellite cette semaine — brûlis agricoles et usines compris. À côté : où l’air chaud, sec et venteux rend le feu plus facile.' : 'Every dot is unusual heat spotted from space this week — farm burning and factories included. Alongside: where hot, dry, windy air makes fire easier.'}
