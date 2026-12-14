@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { Bell, CornerDownLeft, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { usePageTransitions } from './viewTransition'
 import { ProvenanceKey } from '../components/kit'
 import { TerraMark } from '../components/icons'
 import { useAuth, useDatasets, useHealth, useInsights, useLayers, useRegions } from '../hooks/useApi'
@@ -158,6 +159,7 @@ export function Shell() {
   const { t } = useI18n()
   const loc = useLocation()
   const nav = useNavigate()
+  usePageTransitions(nav)
   const health = useHealth()
   const { user } = useAuth()
   const [sheet, setSheet] = useState<'search' | 'index' | null>(null)
