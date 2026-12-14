@@ -21,6 +21,7 @@ export default function ModelLab() {
   const areas = useFloodAreas()
   const rep = useFloodReport(areas.data?.find((a) => a.has_model)?.key ?? null)
   const [sel, setSel] = useState<ModelVersion | null>(null)
+  const cur = sel ?? models.data?.find((m) => m.maturity === "experimental") ?? models.data?.find((m) => m.maturity !== "unavailable") ?? null
 
   return (
     <div className="page">
@@ -36,28 +37,28 @@ export default function ModelLab() {
         <Panel className="span-7" title="Model registry">
           <Async q={models} what="models" h={240} empty={(d) => d.length === 0}>{(ms) => (
             <div className="table-wrap"><table className="data">
-              <thead><tr><th>Model</th><th>Domain</th><th>Maturity</th><th>Modalities</th><th className="num">Key metric</th></tr></thead>
+              <thead><tr><th>Model</th><th>Domain</th><th>Maturity</th><th>Modalities</th><th className="num wrap">Key metric</th></tr></thead>
               <tbody>{ms.map((m) => (
-                <tr key={m.id} className={sel?.id === m.id ? 'selected' : ''} style={{ cursor: 'pointer' }} onClick={() => setSel(m)}>
+                <tr key={m.id} className={cur?.id === m.id ? 'selected' : ''} style={{ cursor: 'pointer' }} onClick={() => setSel(m)}>
                   <td><div>{m.name}</div><div className="faint mono" style={{ fontSize: 10.5 }}>{m.algorithm} · v{m.version}</div></td><td>{m.domain}</td>
                   <td><MaturityBadge maturity={m.maturity} /></td>
                   <td><div className="row wrap" style={{ gap: 4 }}>{m.modalities.map((x) => <ModalityTag key={x} m={x} />)}</div></td>
-                  <td className="num">{keyMetric(m)}</td>
+                  <td className="num wrap">{keyMetric(m)}</td>
                 </tr>))}
               </tbody></table></div>
           )}</Async>
         </Panel>
-        <Panel className="span-5" title={sel ? sel.name : 'Model card'} subtitle={sel ? MATURITY_TEXT[sel.maturity] : 'Select a model'}>
-          {sel ? (
+        <Panel className="span-5" title={cur ? cur.name : 'Model card'} subtitle={cur ? MATURITY_TEXT[cur.maturity] : 'Select a model'}>
+          {cur ? (
             <>
               <dl className="kv">
-                <dt>Task</dt><dd>{sel.task}</dd><dt>Algorithm</dt><dd>{sel.algorithm}</dd><dt>Run</dt><dd className="mono" style={{ fontSize: 11 }}>{sel.run_id ?? '—'}</dd>
-                <dt>Features</dt><dd style={{ fontSize: 11.5 }}>{sel.features.join(', ') || '—'}</dd>
-                <dt>Training data</dt><dd>{sel.training_datasets.map((t) => <Link key={t} to={`/data?dataset=${encodeURIComponent(t)}`} className="badge neutral" style={{ marginRight: 4 }}>{t}</Link>)}</dd>
+                <dt>Task</dt><dd>{cur.task}</dd><dt>Algorithm</dt><dd>{cur.algorithm}</dd><dt>Run</dt><dd className="mono" style={{ fontSize: 11 }}>{cur.run_id ?? '—'}</dd>
+                <dt>Features</dt><dd style={{ fontSize: 11.5 }}>{cur.features.join(', ') || '—'}</dd>
+                <dt>Training data</dt><dd>{cur.training_datasets.map((t) => <Link key={t} to={`/data?dataset=${encodeURIComponent(t)}`} className="badge neutral" style={{ marginRight: 4 }}>{t}</Link>)}</dd>
               </dl>
               <div className="divider" />
-              <pre className="mono" style={{ fontSize: 11, whiteSpace: 'pre-wrap', color: 'var(--text-2)', margin: 0 }}>{JSON.stringify(sel.metrics, null, 1).slice(0, 1200)}</pre>
-              {sel.limitations.length > 0 && <><div className="divider" /><ul style={{ paddingLeft: 18, margin: 0, fontSize: 12, color: 'var(--text-2)' }}>{sel.limitations.map((l) => <li key={l}>{l}</li>)}</ul></>}
+              <pre className="mono" style={{ fontSize: 11, whiteSpace: 'pre-wrap', color: 'var(--text-2)', margin: 0 }}>{JSON.stringify(cur.metrics, null, 1).slice(0, 1200)}</pre>
+              {cur.limitations.length > 0 && <><div className="divider" /><ul style={{ paddingLeft: 18, margin: 0, fontSize: 12, color: 'var(--text-2)' }}>{cur.limitations.map((l) => <li key={l}>{l}</li>)}</ul></>}
             </>
           ) : <EmptyState title="No model selected" />}
         </Panel>
