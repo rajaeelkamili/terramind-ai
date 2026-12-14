@@ -27,6 +27,12 @@ linear in the count so columns compare honestly, colour on the fire-weather ramp
 detection lands in exactly one hexagon (unit-tested); the map keeps framing the whole country so isolated southern
 detections stay visible. Native MapLibre `fill-extrusion`, no deck.gl. Hidden on mobile with the map caption.
 
+**Page transitions.** Moving between pages cross-fades (old page out in 160 ms, new page in over 260 ms with a 10 px
+rise; the top bar stays still), using the browser's View Transitions API — no dependency (`app/viewTransition.ts`).
+The target page is preloaded first (`app/routes.ts`, capped at 400 ms) and the transition waits for the new route to
+be committed (capped at 800 ms), so the animation lands on the real page. Skipped when unsupported, under
+`prefers-reduced-motion`, for same-page anchors, modified clicks, new tabs and external links.
+
 ## Principles
 - **Lime plaster, bitumen ink, one earth pigment per hazard.** Paper #f2eee8, ink #2a2420. Flood = deep oued blue,
   fire = burnt clay, drought = ochre, land = argan olive. AI explanations alone use indigo. There is no alert red and

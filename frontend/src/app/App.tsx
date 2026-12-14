@@ -1,22 +1,23 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { LoadingBlock } from '../components/ui'
+import { pageLoaders } from './routes'
 import { Shell } from './Shell'
 
-const Overview = lazy(() => import('../features/overview/Overview'))
-const RiskMap = lazy(() => import('../features/riskmap/RiskMap'))
-const Flood = lazy(() => import('../features/flood/Flood'))
-const Fire = lazy(() => import('../features/fire/Fire'))
-const Drought = lazy(() => import('../features/drought/Drought'))
-const Land = lazy(() => import('../features/land/Land'))
-const SatelliteExplorer = lazy(() => import('../features/satellite/SatelliteExplorer'))
-const Temporal = lazy(() => import('../features/temporal/Temporal'))
-const Insights = lazy(() => import('../features/insights/Insights'))
-const DataSources = lazy(() => import('../features/data/DataSources'))
-const ModelLab = lazy(() => import('../features/models/ModelLab'))
-const Reports = lazy(() => import('../features/reports/Reports'))
-const Monitoring = lazy(() => import('../features/monitoring/Monitoring'))
-const SettingsPage = lazy(() => import('../features/settings/Settings'))
+const Overview = lazy(pageLoaders[''])
+const RiskMap = lazy(pageLoaders['map'])
+const Flood = lazy(pageLoaders['flood'])
+const Fire = lazy(pageLoaders['fire'])
+const Drought = lazy(pageLoaders['drought'])
+const Land = lazy(pageLoaders['land'])
+const SatelliteExplorer = lazy(pageLoaders['satellite'])
+const Temporal = lazy(pageLoaders['temporal'])
+const Insights = lazy(pageLoaders['insights'])
+const DataSources = lazy(pageLoaders['data'])
+const ModelLab = lazy(pageLoaders['models'])
+const Reports = lazy(pageLoaders['reports'])
+const Monitoring = lazy(pageLoaders['monitoring'])
+const SettingsPage = lazy(pageLoaders['settings'])
 
 function NotFound() {
   return (
