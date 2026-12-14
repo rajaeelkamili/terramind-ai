@@ -5,7 +5,7 @@ import { useQueries } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bars, LineChart } from '../../charts/charts'
-import { DIVERGING_RAMP, spiColor } from '../../charts/scales'
+import { DIVERGING_RAMP, DRY_WET, spiColor } from '../../charts/scales'
 import { Block, Chapter, Fact, Facts, Legend, PageHead, ProvenanceTag, Seg, Stage, StripesTimeline } from '../../components/kit'
 import { Async, Callout, fmt, prettyRegion, useMission } from '../../components/ui'
 import { useDrought, useDroughtRegion, useForecast, useRegionsGeo } from '../../hooks/useApi'
@@ -16,12 +16,6 @@ import { api } from '../../services/api'
 import type { DroughtRegion } from '../../types/api'
 import { useI18n } from '../../app/i18n'
 
-const DRY_WET = [
-  { from: -10, to: -2, color: 'var(--drought-a34)', label: 'extremely dry' },
-  { from: -2, to: -1.5, color: 'var(--drought-a24)' },
-  { from: -1.5, to: -1, color: 'var(--drought-a14)' },
-  { from: 1, to: 10, color: 'var(--flood-a14)' },
-]
 type Ind = 'spi3' | 'spi12'
 
 export default function Drought() {
@@ -110,7 +104,7 @@ export default function Drought() {
           <Chapter id="time" n="03" title={sel ? (fr ? `${prettyRegion(sel)} sur quinze ans` : `${prettyRegion(sel)} over fifteen years`) : (fr ? 'Le pays sur vingt ans' : 'The country over twenty years')}
             lede={fr ? 'Les bandes ocre marquent les seuils sec (−1), sévère (−1,5) et extrême (−2).' : 'Ochre bands mark the dry (−1), severe (−1.5) and extreme (−2) thresholds.'}>
             <Block title={sel ? (fr ? 'SPI-3 et SPI-12 mensuels' : 'Monthly SPI-3 and SPI-12') : (fr ? 'SPI-12 national (moyenne des 12 régions)' : 'National SPI-12 (mean of 12 regions)')}
-              tools={sel ? <button className="link-btn" onClick={() => setSel(null)}>{fr ? 'Revenir au national' : 'Back to national'}</button> : undefined}>
+              tools={sel ? <span className="row" style={{ gap: 12 }}><Link to={`/region/${sel}`}>{fr ? 'Fiche région' : 'Region page'} →</Link><button className="link-btn" onClick={() => setSel(null)}>{fr ? 'Revenir au national' : 'Back to national'}</button></span> : undefined}>
               {sel ? (
                 <Async q={region} what={fr ? 'la série régionale' : 'region series'} h={260}>{(r) => {
                   const s = (r.series ?? []).slice(-180)

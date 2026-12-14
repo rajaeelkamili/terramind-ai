@@ -18,6 +18,7 @@ const ModelLab = lazy(pageLoaders['models'])
 const Reports = lazy(pageLoaders['reports'])
 const Monitoring = lazy(pageLoaders['monitoring'])
 const SettingsPage = lazy(pageLoaders['settings'])
+const Region = lazy(pageLoaders['region'])
 
 function NotFound() {
   return (
@@ -51,6 +52,7 @@ export function App() {
             <Route path="reports" element={<Reports />} />
             <Route path="monitoring" element={<Monitoring />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="region/:id" element={<Region />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

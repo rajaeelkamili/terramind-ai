@@ -94,7 +94,7 @@ export default function Overview() {
         <dt>{fr ? 'Percentile HDW' : 'HDW percentile'}</dt><dd>{fmt(f?.hdw_percentile_in_record, 0)}</dd>
         <dt>FIRMS 7 {fr ? 'j' : 'd'}</dt><dd>{fire.data?.firms.by_region[sel] ?? 0}</dd>
       </dl>
-      <div className="rc-links"><Link to="/drought">{fr ? 'Sécheresse' : 'Drought'} →</Link><Link to="/fire">{fr ? 'Feux' : 'Fire'} →</Link><Link to={`/temporal?region=${sel}`}>{fr ? 'Séries' : 'Series'} →</Link></div>
+      <div className="rc-links"><Link to={`/region/${sel}`}><b>{fr ? 'Fiche région' : 'Region page'} →</b></Link><Link to="/drought">{fr ? 'Sécheresse' : 'Drought'} →</Link><Link to="/fire">{fr ? 'Feux' : 'Fire'} →</Link><Link to={`/temporal?region=${sel}`}>{fr ? 'Séries' : 'Series'} →</Link></div>
     </div>
   )
 

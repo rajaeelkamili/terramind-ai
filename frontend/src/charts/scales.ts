@@ -33,3 +33,11 @@ export function rampColor(ramp: readonly (readonly [number, string])[], t: numbe
 export const spiColor = (v: number) => rampColor(DIVERGING_RAMP, (v + 2) / 4)
 /** Temperature anomaly on −2..+2 °C. */
 export const tAnomColor = (v: number) => rampColor(T_ANOM_RAMP, (v + 2) / 4)
+
+/** SPI chart bands: dry (−1), severe (−1.5), extreme (−2) and wet (+1) thresholds */
+export const DRY_WET = [
+  { from: -10, to: -2, color: 'var(--drought-a34)', label: 'extremely dry' },
+  { from: -2, to: -1.5, color: 'var(--drought-a24)' },
+  { from: -1.5, to: -1, color: 'var(--drought-a14)' },
+  { from: 1, to: 10, color: 'var(--flood-a14)' },
+]

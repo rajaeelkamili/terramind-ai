@@ -229,7 +229,7 @@ export default function RiskMap() {
                   <Fragment key={v.layer.id}><dt title={v.layer.title}>{v.layer.title}</dt><dd>{v.value === null ? (fr ? 'pas de donnée' : 'no data') : `${fmt(v.value, 3)} ${v.layer.units}`}</dd></Fragment>
                 ))}
               </dl>
-              {selected && <p className="faint" style={{ fontSize: 12.5 }}>{prettyRegion(selected)} — <Link to={`/temporal?region=${selected}`}>{fr ? 'analyse temporelle' : 'temporal analysis'} →</Link></p>}
+              {selected && <p className="faint" style={{ fontSize: 12.5 }}>{prettyRegion(selected)} — <Link to={`/region/${selected}`}>{fr ? 'fiche région' : 'region page'} →</Link> · <Link to={`/temporal?region=${selected}`}>{fr ? 'analyse temporelle' : 'temporal analysis'} →</Link></p>}
             </>
           )}
         </div>

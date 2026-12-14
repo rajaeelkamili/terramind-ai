@@ -317,3 +317,12 @@
 .cmd .prov-mark { color: var(--night-ink); }
 .cmd .lm-drawers .btn { background: var(--night-ink); color: var(--night); border-color: var(--night-ink); }
 .cmd .lm-drawers .btn.ghost { background: var(--night-2); color: var(--night-ink); border-color: var(--night-rule); }
+
+/* Region page */
+.region-pick { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
+.region-pick select { font: inherit; font-size: 14px; color: var(--ink); background: var(--plaster-hi); border: 1px solid var(--rule-2); border-radius: 10px; padding: 8px 10px; min-width: 0; max-width: 100%; }
+.study-list { display: grid; gap: 10px; }
+.study { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--hz-wash); color: var(--ink); text-decoration: none; border: 1px solid transparent; }
+.study:hover, .study:focus-visible { border-color: var(--hz-mark); }
+.study .kchip { width: 10px; height: 10px; border-radius: 3px; background: var(--hz-mark); }
+.region-list { columns: 2; padding-left: 18px; line-height: 1.9; }

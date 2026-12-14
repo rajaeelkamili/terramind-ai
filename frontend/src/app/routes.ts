@@ -15,6 +15,7 @@ export const pageLoaders = {
   reports: () => import('../features/reports/Reports'),
   monitoring: () => import('../features/monitoring/Monitoring'),
   settings: () => import('../features/settings/Settings'),
+  region: () => import('../features/region/Region'),
 } as const
 
 /** Loads the page for a pathname ("/fire" → Fire); unknown paths resolve at once. */
