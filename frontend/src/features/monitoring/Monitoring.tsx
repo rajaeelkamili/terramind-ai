@@ -22,13 +22,13 @@ export default function Monitoring() {
       <Async q={sys} what="system status" h={300}>{(s) => (
         <div className="grid cols-12">
           <div className="span-3"><Stat label="API status" value={health.data?.status ?? '—'} accent={health.data?.status === 'ok' ? 'var(--good)' : 'var(--warning)'} meta={<span className="faint">v{health.data?.version} · {health.data?.env} · mode {health.data?.data_mode}</span>} /></div>
-          <div className="span-3"><Stat label="Uptime" value={fmt(s.uptime_s / 3600, 1)} unit="h" accent="var(--accent)" meta={<span className="faint">{s.database}</span>} /></div>
-          <div className="span-3"><Stat label="Requests served" value={s.requests_total.toLocaleString()} accent="var(--series-1)" meta={<span className="faint">{s.server_errors_total} server errors (5xx)</span>} /></div>
-          <div className="span-3"><Stat label="Mean latency" value={fmt(s.mean_latency_ms, 1)} unit="ms" accent="var(--series-4)" meta={<span className="faint">since process start</span>} /></div>
+          <div className="span-3"><Stat label="Uptime" value={fmt(s.uptime_s / 3600, 1)} unit="h" meta={<span className="faint">{s.database}</span>} /></div>
+          <div className="span-3"><Stat label="Requests served" value={s.requests_total.toLocaleString()} meta={<span className="faint">{s.server_errors_total} server errors (5xx)</span>} /></div>
+          <div className="span-3"><Stat label="Mean latency" value={fmt(s.mean_latency_ms, 1)} unit="ms" meta={<span className="faint">since process start</span>} /></div>
           <Panel className="span-6" title="Health checks">
-            <table className="data"><tbody>{Object.entries(health.data?.checks ?? {}).map(([k, v]) => (
+            <div className="table-wrap"><table className="data"><tbody>{Object.entries(health.data?.checks ?? {}).map(([k, v]) => (
               <tr key={k}><td style={{ width: 24 }}>{(v as any)?.ok ?? v === 'ok' ? <CheckCircle2 style={{ width: 15, color: 'var(--good)' }} /> : <CircleAlert style={{ width: 15, color: 'var(--warning)' }} />}</td><td>{k}</td><td className="mono" style={{ fontSize: 11 }}>{typeof v === 'object' ? JSON.stringify(v) : String(v)}</td></tr>))}
-            </tbody></table>
+            </tbody></table></div>
           </Panel>
           <Panel className="span-6" title="Jobs" subtitle={s.jobs_mode}>
             <dl className="kv">{Object.entries(s.jobs).map(([k, v]) => [<dt key={k + 'k'}>{k}</dt>, <dd key={k}>{v}</dd>])}</dl>

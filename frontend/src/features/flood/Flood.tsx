@@ -5,6 +5,7 @@ import { Bars, Calibration } from '../../charts/charts'
 import { Async, Callout, EmptyState, ErrorState, MODALITY_COLOR, ModalityTag, OriginBadge, Panel, Stat, fmt, Mission } from '../../components/ui'
 import { useAuth, useFloodAreas, useFloodManifest, useFloodReport, useLayers } from '../../hooks/useApi'
 import { GeoMap, LegendScale, type Basemap } from '../../maps/GeoMap'
+import { BASEMAP_LABEL } from '../../maps/basemaps'
 import { ApiError, api, post } from '../../services/api'
 import type { FloodInspect, FloodReport, MapLayer } from '../../types/api'
 
@@ -42,10 +43,10 @@ export default function Flood() {
       <Mission k="flood" />
 
       <div className="grid cols-12" style={{ marginBottom: 16 }}>
-        <div className="span-3"><Stat label="Observed water after event" value={fmt(steps.post_event_water?.water_area_km2, 1)} unit="km²" accent="var(--series-1)" meta={<><OriginBadge origin="derived" /><span className="faint">Sentinel-2 MNDWI</span></>} /></div>
-        <div className="span-3"><Stat label="SAR water after event" value={fmt(agr?.s1_water_km2, 1)} unit="km²" accent="var(--cyan)" meta={<><OriginBadge origin="derived" /><span className="faint">Sentinel-1 VV · Otsu</span></>} /></div>
-        <div className="span-3"><Stat label="Optical ↔ radar agreement" value={fmt(agr?.iou_s2_vs_s1, 2)} unit="IoU" accent="var(--accent)" meta={<span className="faint">independent sensors; neither is ground truth</span>} /></div>
-        <div className="span-3"><Stat label="Best spatial-CV PR-AUC" value={report.data ? fmt(Math.max(...Object.values(report.data.fusion).map((f) => f.pooled_oof.pr_auc ?? 0)), 3) : '—'} accent="var(--origin-model)"
+        <div className="span-3"><Stat label="Observed water after event" value={fmt(steps.post_event_water?.water_area_km2, 1)} unit="km²" meta={<><OriginBadge origin="derived" /><span className="faint">Sentinel-2 MNDWI</span></>} /></div>
+        <div className="span-3"><Stat label="SAR water after event" value={fmt(agr?.s1_water_km2, 1)} unit="km²" meta={<><OriginBadge origin="derived" /><span className="faint">Sentinel-1 VV · Otsu</span></>} /></div>
+        <div className="span-3"><Stat label="Optical ↔ radar agreement" value={fmt(agr?.iou_s2_vs_s1, 2)} unit="IoU" meta={<span className="faint">independent sensors; neither is ground truth</span>} /></div>
+        <div className="span-3"><Stat label="Best spatial-CV PR-AUC" value={report.data ? fmt(Math.max(...Object.values(report.data.fusion).map((f) => f.pooled_oof.pr_auc ?? 0)), 3) : '—'}
           meta={report.data ? <span className="faint">prevalence {fmt(report.data.data.prevalence * 100, 2)}% (random = {fmt(report.data.data.prevalence, 3)})</span> : <span className="faint">model not trained yet</span>} /></div>
       </div>
 
@@ -77,17 +78,17 @@ function ObservationTab({ areaKey, manifest }: { areaKey: string; manifest: any 
   return (
     <div className="grid cols-12">
       <Panel className="span-8" flush title={layer?.title ?? 'Layer'} subtitle={layer?.caveat || layer?.description}
-        tools={<div className="seg">{(['satellite', 'dark'] as Basemap[]).map((x) => <button key={x} aria-pressed={basemap === x} onClick={() => setBasemap(x)}>{x}</button>)}</div>}>
-        <div className="map-wrap" style={{ height: 520, border: 0, borderRadius: 0 }}>
+        tools={<div className="seg">{(['satellite', 'dark'] as Basemap[]).map((x) => <button key={x} aria-pressed={basemap === x} onClick={() => setBasemap(x)}>{BASEMAP_LABEL[x]}</button>)}</div>}>
+        <div className="map-wrap" style={{ height: '100%', minHeight: 520, border: 0, borderRadius: 0 }}>
           {b && <GeoMap basemap={basemap} bounds={[[b[0], b[1]], [b[2], b[3]]]} rasters={layer ? [{ id: layer.id, url: layer.image_url!, bounds: layer.bounds!, opacity: 0.9 }] : []} labels={false} />}
         </div>
       </Panel>
       <div className="span-4 stack" style={{ gap: 16 }}>
         <Panel title="Observation layers" subtitle="Derived from satellite observations — not model output">
-          <div className="stack" style={{ gap: 6 }}>
+          <div className="layer-list">
             {obs.map((l) => (
-              <button key={l.id} className="chip" aria-pressed={on === l.id} onClick={() => setOn(l.id)} style={{ justifyContent: 'space-between', borderRadius: 8, width: '100%' }}>
-                <span>{l.title}</span><span className="faint mono" style={{ fontSize: 10 }}>{l.category}</span>
+              <button key={l.id} className="layer-pick" aria-pressed={on === l.id} onClick={() => setOn(l.id)}>
+                <span>{l.title}</span><span className="lp-tag mono">{l.category}</span>
               </button>
             ))}
           </div>

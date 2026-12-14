@@ -59,7 +59,7 @@ export function Panel({ title, subtitle, tools, children, foot, className, flush
 
 export function Stat({ label, value, unit, meta, accent }: { label: string; value: ReactNode; unit?: string; meta?: ReactNode; accent?: string }) {
   return (
-    <div className="stat" style={accent ? { borderTop: `2px solid ${accent}` } : undefined}>
+    <div className="stat" style={accent ? ({ '--stat-accent': accent } as React.CSSProperties) : undefined}>
       <div className="label">{label}</div>
       <div className="value">
         {value}

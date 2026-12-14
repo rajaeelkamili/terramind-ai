@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Async, Callout, EmptyState, OriginBadge, Panel, Mission } from '../../components/ui'
 import { useDatasets, useLayers } from '../../hooks/useApi'
 import { GeoMap, LegendScale, type Basemap } from '../../maps/GeoMap'
+import { BASEMAP_LABEL } from '../../maps/basemaps'
 import type { MapLayer } from '../../types/api'
 
 type Mode = 'side' | 'fade'
@@ -41,7 +42,7 @@ export default function SatelliteExplorer() {
           <h2>Compare processed satellite products</h2>
           <p>Every layer here is computed from real Sentinel-1 / Sentinel-2 acquisitions listed below, reprojected to a common grid. Choose two layers to compare side by side or as a cross-fade.</p>
         </div>
-        <div className="row"><div className="seg">{(['satellite', 'dark'] as Basemap[]).map((x) => <button key={x} aria-pressed={basemap === x} onClick={() => setBasemap(x)}>{x}</button>)}</div></div>
+        <div className="row"><div className="seg">{(['satellite', 'dark'] as Basemap[]).map((x) => <button key={x} aria-pressed={basemap === x} onClick={() => setBasemap(x)}>{BASEMAP_LABEL[x]}</button>)}</div></div>
       </div>
       <Mission k="satellite" />
       <Async q={layers} what="layers" h={400} empty={() => rasters.length === 0}>{() => (

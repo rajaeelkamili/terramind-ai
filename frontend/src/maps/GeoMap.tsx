@@ -35,10 +35,11 @@ function fitPadding(el: HTMLElement | null, p: number | { top: number; bottom: n
 // Resolve the worker through Vite so it loads in dev and in the production bundle.
 maplibregl.setWorkerUrl(workerUrl)
 
+// "Atlas" basemap = Esri dark-grey land/sea base laid thinly over obsidian green, with real shaded relief on top.
 const BASEMAPS: Record<Exclude<Basemap, 'none'>, { tiles: string[]; attribution: string; maxzoom: number }> = {
   dark: {
     tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
-    attribution: 'Basemap © <a href="https://www.esri.com">Esri</a>, HERE, Garmin, © OpenStreetMap contributors, and the GIS user community',
+    attribution: 'Basemap & hillshade © <a href="https://www.esri.com">Esri</a>, HERE, Garmin, USGS, NGA, © OpenStreetMap contributors, and the GIS user community',
     maxzoom: 16,
   },
   satellite: {
@@ -48,6 +49,17 @@ const BASEMAPS: Record<Exclude<Basemap, 'none'>, { tiles: string[]; attribution:
   },
 }
 
+const RELIEF_TILES = ['https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade_Dark/MapServer/tile/{z}/{y}/{x}']
+
+/** True geographic graticule (every 2°) over the Morocco extent — drawn, not decorative. */
+const GRATICULE: GeoJSON.FeatureCollection = (() => {
+  const f: GeoJSON.Feature[] = []
+  for (let lon = -20; lon <= 2; lon += 2) f.push({ type: 'Feature', properties: { k: 'm' }, geometry: { type: 'LineString', coordinates: Array.from({ length: 23 }, (_, i) => [lon, 16 + i]) } })
+  for (let lat = 18; lat <= 38; lat += 2) f.push({ type: 'Feature', properties: { k: 'p' }, geometry: { type: 'LineString', coordinates: Array.from({ length: 27 }, (_, i) => [-22 + i, lat]) } })
+  return { type: 'FeatureCollection', features: f }
+})()
+const dms = (v: number, pos: string, neg: string) => `${Math.abs(v)}°${v < 0 ? neg : pos}`
+
 export const MOROCCO_BOUNDS: LngLatBoundsLike = [[-17.5, 20.5], [-0.8, 36.2]]
 
 function choroplethColor(property: string, ramp: 'diverging' | 'heat' = 'diverging'): any {
@@ -56,8 +68,10 @@ function choroplethColor(property: string, ramp: 'diverging' | 'heat' = 'divergi
 }
 
 export function GeoMap({
-  basemap = 'dark', rasters = [], overlays = [], bounds = MOROCCO_BOUNDS, onClick, onFeatureClick, labels = true, interactive = true, className, tooltip, padding = 30,
+  basemap = 'dark', rasters = [], overlays = [], bounds = MOROCCO_BOUNDS, onClick, onFeatureClick, labels = true, interactive = true, className, tooltip, padding = 30, ticks = 'both',
 }: {
+  /** graticule edge labels: hide the side a floating panel covers */
+  ticks?: 'both' | 'top' | 'none'
   tooltip?: (overlayId: string, props: Record<string, any>) => ReactNode | null; padding?: number | { top: number; bottom: number; left: number; right: number }
   basemap?: Basemap; rasters?: RasterOverlay[]; overlays?: GeoOverlay[]; bounds?: LngLatBoundsLike; onClick?: (lon: number, lat: number) => void
   onFeatureClick?: (overlayId: string, props: Record<string, any>, lngLat: [number, number]) => void; labels?: boolean; interactive?: boolean; className?: string
@@ -66,6 +80,7 @@ export function GeoMap({
   const map = useRef<MLMap | null>(null)
   const [ready, setReady] = useState(false)
   const [cursor, setCursor] = useState<[number, number] | null>(null)
+  const [grid, setGrid] = useState<{ lons: { v: number; x: number }[]; lats: { v: number; y: number }[] }>({ lons: [], lats: [] })
   const [hover, setHover] = useState<{ x: number; y: number; id: string; props: Record<string, any> } | null>(null)
   const handlers = useRef({ onClick, onFeatureClick, tooltip })
   handlers.current = { onClick, onFeatureClick, tooltip }
@@ -75,13 +90,31 @@ export function GeoMap({
     if (!el.current) return
     const m = new maplibregl.Map({
       container: el.current,
-      style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#081321' } }] },
+      style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#14231f' } }] },
       bounds, fitBoundsOptions: { padding: fitPadding(el.current, padding) }, attributionControl: { compact: true }, interactive,
       maxZoom: 16, minZoom: 3,
     })
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top-right')
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
     m.on('load', () => setReady(true))
+    let raf = 0
+    const ticks = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const b = m.getBounds(), c = m.getContainer()
+        const step = m.getZoom() >= 6.5 ? 1 : 2
+        const lons: { v: number; x: number }[] = [], lats: { v: number; y: number }[] = []
+        for (let lon = Math.ceil(b.getWest() / step) * step; lon <= b.getEast(); lon += step) lons.push({ v: lon, x: m.project([lon, b.getNorth()]).x })
+        for (let lat = Math.ceil(b.getSouth() / step) * step; lat <= b.getNorth(); lat += step) lats.push({ v: lat, y: m.project([b.getWest(), lat]).y })
+        const thin = <T,>(arr: T[], pos: (t: T) => number, gap: number) => { let last = -1e9; return arr.filter((t) => (Math.abs(pos(t) - last) >= gap ? ((last = pos(t)), true) : false)) }
+        setGrid({
+          lons: thin(lons.filter((l) => l.x > 30 && l.x < c.clientWidth - 60), (l) => l.x, 52),
+          lats: thin(lats.filter((l) => l.y > 24 && l.y < c.clientHeight - 30), (l) => l.y, 34),
+        })
+      })
+    }
+    m.on('move', ticks)
+    m.on('load', ticks)
     m.on('mousemove', (e) => {
       setCursor([e.lngLat.lng, e.lngLat.lat])
       const f = m.queryRenderedFeatures(e.point).find((x) => x.layer.id.startsWith('ov-') && /-(fill|pts)$/.test(x.layer.id))
@@ -101,7 +134,7 @@ export function GeoMap({
       handlers.current.onClick?.(e.lngLat.lng, e.lngLat.lat)
     })
     map.current = m
-    return () => { m.remove(); map.current = null }
+    return () => { cancelAnimationFrame(raf); m.remove(); map.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -109,15 +142,25 @@ export function GeoMap({
   useEffect(() => {
     const m = map.current
     if (!m || !ready) return
-    for (const id of ['basemap', 'labels']) {
+    for (const id of ['basemap', 'relief', 'graticule', 'labels']) {
       if (m.getLayer(id)) m.removeLayer(id)
       if (m.getSource(id)) m.removeSource(id)
     }
+    const firstData = () => m.getStyle().layers.find((l) => l.id.startsWith('rs-') || l.id.startsWith('ov-'))?.id
     if (basemap !== 'none') {
       const b = BASEMAPS[basemap]
+      const sat = basemap === 'satellite'
       m.addSource('basemap', { type: 'raster', tiles: b.tiles, tileSize: 256, attribution: b.attribution, maxzoom: b.maxzoom })
-      m.addLayer({ id: 'basemap', type: 'raster', source: 'basemap', paint: { 'raster-opacity': basemap === 'satellite' ? 0.9 : 1, 'raster-saturation': basemap === 'satellite' ? -0.25 : 0 } }, m.getStyle().layers[1]?.id)
+      m.addLayer({ id: 'basemap', type: 'raster', source: 'basemap', paint: sat
+        ? { 'raster-opacity': 0.92, 'raster-saturation': -0.35, 'raster-contrast': 0.05, 'raster-brightness-max': 0.78 }
+        : { 'raster-opacity': 0.3, 'raster-contrast': 0.3 } }, firstData())
+      if (!sat) {
+        m.addSource('relief', { type: 'raster', tiles: RELIEF_TILES, tileSize: 256, maxzoom: 13 })
+        m.addLayer({ id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': 0.62, 'raster-contrast': 0.5, 'raster-brightness-min': 0.04, 'raster-brightness-max': 0.7 } }, firstData())
+      }
     }
+    m.addSource('graticule', { type: 'geojson', data: GRATICULE })
+    m.addLayer({ id: 'graticule', type: 'line', source: 'graticule', paint: { 'line-color': '#f2efe6', 'line-opacity': basemap === 'satellite' ? 0.25 : 0.16, 'line-width': 0.6, 'line-dasharray': [3, 3] } }, firstData())
     if (labels) {
       m.addSource('labels', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16 })
       m.addLayer({ id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.75 } })
@@ -166,14 +209,14 @@ export function GeoMap({
       const idp = o.idProperty ?? 'region_id'
       if (o.kind === 'choropleth' || o.kind === 'outline') {
         if (!m.getLayer(`${id}-fill`))
-          m.addLayer({ id: `${id}-fill`, type: 'fill', source: id, paint: { 'fill-color': o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(24,198,176,0.02)', 'fill-opacity': o.opacity ?? 0.6 } }, m.getLayer('labels') ? 'labels' : undefined)
+          m.addLayer({ id: `${id}-fill`, type: 'fill', source: id, paint: { 'fill-color': o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(242,239,230,0.02)', 'fill-opacity': o.opacity ?? 0.6 } }, m.getLayer('labels') ? 'labels' : undefined)
         else {
-          m.setPaintProperty(`${id}-fill`, 'fill-color', o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(24,198,176,0.02)')
+          m.setPaintProperty(`${id}-fill`, 'fill-color', o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(242,239,230,0.02)')
           m.setPaintProperty(`${id}-fill`, 'fill-opacity', o.opacity ?? 0.6)
         }
-        if (!m.getLayer(`${id}-line`)) m.addLayer({ id: `${id}-line`, type: 'line', source: id, paint: { 'line-color': 'rgba(148,169,188,0.45)', 'line-width': 0.8 } })
-        if (!m.getLayer(`${id}-hov`)) m.addLayer({ id: `${id}-hov`, type: 'line', source: id, metadata: { idp }, paint: { 'line-color': '#eaf2f8', 'line-width': 1.4, 'line-opacity': 0.8 }, filter: ['==', ['get', idp], '__none__'] })
-        if (!m.getLayer(`${id}-sel`)) m.addLayer({ id: `${id}-sel`, type: 'line', source: id, paint: { 'line-color': '#18c6b0', 'line-width': 2.6, 'line-blur': 0.4 }, filter: ['==', ['get', idp], ''] })
+        if (!m.getLayer(`${id}-line`)) m.addLayer({ id: `${id}-line`, type: 'line', source: id, paint: { 'line-color': '#f2efe6', 'line-opacity': 0.42, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.6, 8, 1.2] } })
+        if (!m.getLayer(`${id}-hov`)) m.addLayer({ id: `${id}-hov`, type: 'line', source: id, metadata: { idp }, paint: { 'line-color': '#faf9f4', 'line-width': 1.6, 'line-opacity': 0.95 }, filter: ['==', ['get', idp], '__none__'] })
+        if (!m.getLayer(`${id}-sel`)) m.addLayer({ id: `${id}-sel`, type: 'line', source: id, paint: { 'line-color': '#e0896a', 'line-width': 2.6 }, filter: ['==', ['get', idp], ''] })
         m.setFilter(`${id}-sel`, ['==', ['get', idp], o.selectedId ?? ''])
       } else if (o.kind === 'points') {
         if (!m.getLayer(`${id}-pts`))
@@ -181,7 +224,7 @@ export function GeoMap({
             id: `${id}-pts`, type: 'circle', source: id,
             paint: {
               'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['+', 2.2, ['min', 3, ['/', ['coalesce', ['get', 'frp'], 0], 15]]], 9, ['+', 4, ['min', 6, ['/', ['coalesce', ['get', 'frp'], 0], 8]]]],
-              'circle-color': '#f5b942', 'circle-stroke-color': '#07111f', 'circle-stroke-width': 1, 'circle-opacity': o.opacity ?? 0.95,
+              'circle-color': '#ef8a5c', 'circle-stroke-color': '#2b130b', 'circle-stroke-width': 0.8, 'circle-opacity': o.opacity ?? 0.95,
             },
           })
         else m.setPaintProperty(`${id}-pts`, 'circle-opacity', o.opacity ?? 0.95)
@@ -201,7 +244,11 @@ export function GeoMap({
     <div className={className ?? 'map-root'}>
       <div ref={el} style={{ position: 'absolute', inset: 0 }} aria-label="Interactive map" role="region" />
       {hover && tooltip && (() => { const c = tooltip(hover.id, hover.props); return c ? <div className="tooltip map-tip" style={{ left: hover.x, top: hover.y }}>{c}</div> : null })()}
-      {cursor && <div className="coord-readout">{cursor[1].toFixed(4)}°N {Math.abs(cursor[0]).toFixed(4)}°{cursor[0] < 0 ? 'W' : 'E'}</div>}
+      <div className="graticule-ticks" aria-hidden>
+        {ticks !== 'none' && grid.lons.map((l) => <span key={'x' + l.v} className="gt gt-x" style={{ left: l.x }}>{dms(l.v, 'E', 'W')}</span>)}
+        {ticks === 'both' && grid.lats.map((l) => <span key={'y' + l.v} className="gt gt-y" style={{ top: l.y }}>{dms(l.v, 'N', 'S')}</span>)}
+      </div>
+      {cursor && <div className="coord-readout">{Math.abs(cursor[1]).toFixed(3)}°{cursor[1] < 0 ? 'S' : 'N'} · {Math.abs(cursor[0]).toFixed(3)}°{cursor[0] < 0 ? 'W' : 'E'}</div>}
     </div>
   )
 }

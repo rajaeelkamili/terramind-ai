@@ -1,7 +1,14 @@
-// Shared colour scales. Diverging = two hues + neutral grey midpoint (dry ↔ wet); heat = one hue, dark → light
-// on the dark surface, for 0–100 percentiles. The map, legends and heatmaps all read from here.
-export const DIVERGING_RAMP: [number, string][] = [[0, '#c8743a'], [0.25, '#8a5a3c'], [0.5, '#3b4757'], [0.75, '#2a6db0'], [1, '#338ced']]
-export const HEAT_RAMP: [number, string][] = [[0, '#2a1d17'], [0.35, '#7a3a1c'], [0.7, '#d0621f'], [1, '#ffb27a']]
+// Shared colour scales — the map, legends, heatmaps and charts all read from here, and the backend raster palettes
+// (backend/app/services/layers.py) use the same stops, so one value has one colour everywhere.
+// Diverging = two hues + a neutral grey midpoint readable on both parchment and the obsidian map:
+//   terracotta (dry / decline) ↔ grey ↔ mineral teal (wet).
+// Heat = one hue (terracotta), dark → light, for 0–100 percentiles drawn on the dark map.
+export const DIVERGING_RAMP: [number, string][] = [[0, '#9e3d2b'], [0.25, '#d0845e'], [0.5, '#a9aaa2'], [0.75, '#5fa197'], [1, '#1f6b62']]
+export const HEAT_RAMP: [number, string][] = [[0, '#3b2620'], [0.35, '#7e3b26'], [0.7, '#c66b4e'], [1, '#f0b69a']]
+/** NDVI trend: clay (decline) ↔ grey ↔ forest (greening). */
+export const TREND_RAMP: [number, string][] = [[0, '#9a4a2c'], [0.5, '#a9aaa2'], [1, '#2f6b4f']]
+/** Risk classes, identical in maps, charts and legends. */
+export const RISK = { critical: '#b84b42', high: '#d77b48', moderate: '#d6ae55', low: '#6c9b78', unknown: '#8c928d' } as const
 
 export function rampColor(ramp: [number, string][], t: number) {
   const x = Math.max(0, Math.min(1, t))

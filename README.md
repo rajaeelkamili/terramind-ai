@@ -70,7 +70,7 @@ no advanced fusion strategy beat early fusion. See [docs/scientific_methodology]
 * [Architecture](docs/architecture/README.md) · [Datasets & sources](docs/datasets/README.md) ·
   [Scientific methodology & results](docs/scientific_methodology/README.md) · [API](docs/api/README.md) ·
   [DevOps](docs/devops/README.md) · [User guide](docs/user_guide/README.md) ·
-  [Technical audit](docs/audit/README.md)
+  [Technical audit](docs/audit/README.md) · [Visual identity](docs/design/README.md)
 
 ## Repository layout
 

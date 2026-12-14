@@ -29,7 +29,7 @@ export default function DataSources() {
         <Async q={sources} what="connectors" h={160}>{(ss) => (
           <div className="grid cols-12">
             {ss.map((s) => (
-              <div key={s.key} className="span-3 card-lite" style={{ padding: 12, border: '1px solid var(--line)', borderRadius: 10 }}>
+              <div key={s.key} className="span-3 card-lite" style={{ padding: 12 }}>
                 <div className="row between"><strong style={{ fontSize: 13 }}>{s.name}</strong>
                   {s.credentials_configured ? <span className="badge good"><CheckCircle2 />ready</span> : <span className="badge warning" title={`Set ${s.auth} in .env`}><KeyRound />needs key</span>}</div>
                 <div className="faint" style={{ fontSize: 11.5, margin: '4px 0' }}>{s.provider} · {s.license}</div>
@@ -118,7 +118,7 @@ function ProvenanceView({ g, focus }: { g: ProvenanceGraph; focus: string }) {
         <div key={c} className="row" style={{ gap: 10, alignItems: 'center' }}>
           <div className="stack" style={{ gap: 6 }}>
             {cols[+c].map((n) => (
-              <div key={n.id} title={n.id} style={{ fontSize: 11, padding: '6px 8px', borderRadius: 6, border: `1px solid ${n.id === focus ? 'var(--accent)' : 'var(--line-2)'}`, borderLeft: `3px solid ${KIND_COLOR[n.kind]}`, maxWidth: 170, background: 'var(--bg-2)' }}>
+              <div key={n.id} title={n.id} style={{ fontSize: 11, padding: '6px 8px', borderRadius: 3, border: `1px solid ${n.id === focus ? 'var(--accent)' : 'var(--line-2)'}`, borderLeft: `3px solid ${KIND_COLOR[n.kind]}`, maxWidth: 170, background: 'var(--surface-1)' }}>
                 <div className="faint" style={{ fontSize: 9.5, textTransform: 'uppercase', letterSpacing: '.05em' }}>{n.kind}{n.origin ? ` · ${n.origin}` : ''}</div>
                 {n.name}
               </div>
