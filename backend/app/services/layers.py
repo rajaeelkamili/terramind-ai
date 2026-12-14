@@ -21,19 +21,19 @@ from data_engineering.geospatial.raster import GridSpec, colorize, reproject_to_
 
 from ..core.config import get_settings
 
-PALETTES = {  # same stops as frontend/src/charts/scales.ts ("Living Earth Atlas" identity)
-    "water": [(0, "#0e0f0d"), (1, "#45c8d8")],
-    "binary_water": [(0, "#000000"), (1, "#45c8d8")],
-    "susceptibility": [(0, "#1b1d19"), (0.25, "#78c08e"), (0.5, "#e3c24c"), (0.75, "#f08a3b"), (1, "#e5484d")],  # risk classes low → critical
-    "elevation": [(0, "#0e0f0d"), (0.35, "#3c3f37"), (0.65, "#9a8c6e"), (1, "#ece8df")],
-    "ndvi": [(0, "#8c5a3a"), (0.3, "#c9a271"), (0.5, "#d8cf8a"), (0.75, "#86b86a"), (1, "#3e8f4e")],
-    "mndwi": [(0, "#6b4a32"), (0.45, "#a08b6a"), (0.5, "#d9d5ca"), (1, "#2fa4b5")],
-    "precip": [(0, "#0e0f0d"), (0.5, "#2fa4b5"), (1, "#c7eef0")],
-    "trend": [(0, "#d06a3e"), (0.5, "#7e8079"), (1, "#7dbf6a")],  # diverging: decline (iron clay) – neutral – greening
-    "spi": [(0, "#d8613c"), (0.25, "#e9a07a"), (0.5, "#7e8079"), (0.75, "#7cc7c9"), (1, "#2fa4b5")],  # dry – normal – wet
-    "slope": [(0, "#0e0f0d"), (1, "#e4b23c")],
-    "hand": [(0, "#45c8d8"), (0.3, "#2f7f8a"), (1, "#0e0f0d")],
-    "frequency": [(0, "#0e0f0d"), (1, "#45c8d8")],
+PALETTES = {  # same stops as frontend/src/theme/tokens.ts ("PISÉ" pop identity; rasters are drawn on a light survey map)
+    "water": [(0, "#f2eee8"), (1, "#2c6a82")],
+    "binary_water": [(0, "#000000"), (1, "#2c6a82")],
+    "susceptibility": [(0, "#f4f0e9"), (0.33, "#c9dce2"), (0.66, "#6e9fb2"), (1, "#22485a")],  # model output, low → high
+    "elevation": [(0, "#f2eee8"), (0.35, "#d8cbb3"), (0.65, "#a48e6e"), (1, "#5e4e3b")],
+    "ndvi": [(0, "#f2eee8"), (0.2, "#e2e2b9"), (0.4, "#c1d09a"), (0.6, "#8fae6e"), (0.8, "#5e8547"), (1, "#3b5a2a")],
+    "mndwi": [(0, "#8b4a1c"), (0.45, "#e0c7a8"), (0.5, "#e9e2d6"), (1, "#2c6a82")],
+    "precip": [(0, "#f2eee8"), (0.5, "#8db4c4"), (1, "#2c6a82")],
+    "trend": [(0, "#8b4a1c"), (0.25, "#ddb08f"), (0.5, "#e9e2d6"), (0.75, "#b5c99a"), (1, "#4f6b35")],  # decline – stable – greening
+    "spi": [(0, "#8b3a12"), (1/6, "#e0863a"), (2/6, "#ffd98a"), (0.5, "#fdf8f0"), (4/6, "#bfe6f5"), (5/6, "#4fb3da"), (1, "#1b5a74")],  # dry – wet
+    "slope": [(0, "#f2eee8"), (1, "#7e5b0c")],
+    "hand": [(0, "#2c6a82"), (0.3, "#8db4c4"), (1, "#f2eee8")],
+    "frequency": [(0, "#f2eee8"), (1, "#2c6a82")],
 }
 
 

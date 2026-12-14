@@ -1,3 +1,5 @@
+import { nightMap } from '../theme/tokens'
+import clsx from 'clsx'
 // MapLibre GL wrapper. Basemaps are raster tiles that need no API key; data layers are declared as props
 // and diffed into the map so React state (layer toggles, opacity, region selection) drives the map.
 import { useRegionsGeo } from '../hooks/useApi'
@@ -6,9 +8,19 @@ import type { LngLatBoundsLike, Map as MLMap } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { DIVERGING_RAMP, HEAT_RAMP } from '../charts/scales'
+import { DIVERGING_RAMP, HEAT_RAMP, T_ANOM_RAMP } from '../charts/scales'
+import type { StyleSpecification } from 'maplibre-gl'
+import pise from '../map/pise.json'
 
-export type Basemap = 'dark' | 'satellite' | 'none'
+// The base style lives in src/map/pise.json; overlay paints come from its metadata.
+const STYLE = pise as unknown as StyleSpecification & { metadata: any }
+const OV = STYLE.metadata['pise:overlay']
+
+export type Basemap = 'relief' | 'satellite' | 'night' | 'none'
+/** a slow camera tour over these views (hero); stops under prefers-reduced-motion */
+export type Tour = { center: [number, number]; zoom: number; bearing?: number; pitch?: number }[]
+const NIGHT = nightMap
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 export interface RasterOverlay { id: string; url: string; bounds: number[]; opacity: number }
 export interface GeoOverlay {
@@ -19,8 +31,10 @@ export interface GeoOverlay {
   opacity?: number
   selectedId?: string | null
   idProperty?: string
-  /** colour ramp for choropleths: diverging (SPI, anomalies) or single-hue sequential (percentiles) */
-  ramp?: 'diverging' | 'heat'
+  /** colour ramp for choropleths: SPI (diverging), temperature anomaly, or fire-weather percentile */
+  ramp?: 'diverging' | 'heat' | 'tanom'
+  /** provenance grammar on the map: observed = solid, derived = hatched, model = dotted at 70 % */
+  origin?: 'observed' | 'derived' | 'model' | 'synthetic'
 }
 
 
@@ -36,21 +50,15 @@ function fitPadding(el: HTMLElement | null, p: number | { top: number; bottom: n
 // Resolve the worker through Vite so it loads in dev and in the production bundle.
 maplibregl.setWorkerUrl(workerUrl)
 
-// "Atlas" basemap = Esri dark-grey land/sea base laid thinly over obsidian green, with real shaded relief on top.
-const BASEMAPS: Record<Exclude<Basemap, 'none'>, { tiles: string[]; attribution: string; maxzoom: number }> = {
-  dark: {
-    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
-    attribution: 'Basemap & hillshade © <a href="https://www.esri.com">Esri</a>, HERE, Garmin, USGS, NGA, © OpenStreetMap contributors, and the GIS user community',
-    maxzoom: 16,
-  },
-  satellite: {
-    tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
-    attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless 2016</a> by EOX IT Services GmbH (CC BY 4.0; contains modified Copernicus Sentinel data 2016)',
-    maxzoom: 15,
-  },
+/** 8×8 pattern tiles for the provenance grammar on polygons (hatched = derived, dotted = model estimate). */
+function patternImage(kind: 'hatch' | 'dots') {
+  const c = document.createElement('canvas'); c.width = c.height = 8
+  const g = c.getContext('2d')!
+  g.strokeStyle = g.fillStyle = OV.patternInk; g.lineWidth = 1
+  if (kind === 'hatch') { g.beginPath(); g.moveTo(0, 8); g.lineTo(8, 0); g.moveTo(-2, 2); g.lineTo(2, -2); g.moveTo(6, 10); g.lineTo(10, 6); g.stroke() }
+  else { g.beginPath(); g.arc(2, 2, 0.9, 0, Math.PI * 2); g.arc(6, 6, 0.9, 0, Math.PI * 2); g.fill() }
+  return g.getImageData(0, 0, 8, 8)
 }
-
-const RELIEF_TILES = ['https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade_Dark/MapServer/tile/{z}/{y}/{x}']
 
 /** True geographic graticule (every 2°) over the Morocco extent — drawn, not decorative. */
 const GRATICULE: GeoJSON.FeatureCollection = (() => {
@@ -63,14 +71,17 @@ const dms = (v: number, pos: string, neg: string) => `${Math.abs(v)}°${v < 0 ? 
 
 export const MOROCCO_BOUNDS: LngLatBoundsLike = [[-17.5, 20.5], [-0.8, 36.2]]
 
-function choroplethColor(property: string, ramp: 'diverging' | 'heat' = 'diverging'): any {
-  const stops = ramp === 'heat' ? HEAT_RAMP.flatMap(([t, c]) => [t * 100, c]) : DIVERGING_RAMP.flatMap(([t, c]) => [-2 + t * 4, c])
-  return ['case', ['==', ['get', property], null], 'rgba(0,0,0,0)', ['interpolate', ['linear'], ['get', property], ...stops]]
+function choroplethColor(property: string, ramp: 'diverging' | 'heat' | 'tanom' = 'diverging'): any {
+  const stops = ramp === 'heat' ? HEAT_RAMP.flatMap(([t, c]) => [t * 100, c]) : (ramp === 'tanom' ? T_ANOM_RAMP : DIVERGING_RAMP).flatMap(([t, c]) => [-2 + t * 4, c])
+  return ['case', ['==', ['get', property], null], OV.noValue, ['interpolate', ['linear'], ['get', property], ...stops]]
 }
 
 export function GeoMap({
-  basemap = 'dark', rasters = [], overlays = [], bounds = MOROCCO_BOUNDS, onClick, onFeatureClick, labels = true, interactive = true, className, tooltip, padding = 30, ticks = 'both',
+  basemap = 'relief', rasters = [], overlays = [], bounds = MOROCCO_BOUNDS, onClick, onFeatureClick, labels = true, interactive = true, className, tooltip, padding = 30, ticks = 'both', pulse = false, tour,
 }: {
+  /** FIRMS points breathe (a halo that grows and fades); off under prefers-reduced-motion */
+  pulse?: boolean
+  tour?: Tour
   /** graticule edge labels: hide the side a floating panel covers */
   ticks?: 'both' | 'top' | 'none'
   tooltip?: (overlayId: string, props: Record<string, any>) => ReactNode | null; padding?: number | { top: number; bottom: number; left: number; right: number }
@@ -85,6 +96,10 @@ export function GeoMap({
   const [cursor, setCursor] = useState<[number, number] | null>(null)
   const [grid, setGrid] = useState<{ lons: { v: number; x: number }[]; lats: { v: number; y: number }[] }>({ lons: [], lats: [] })
   const [hover, setHover] = useState<{ x: number; y: number; id: string; props: Record<string, any> } | null>(null)
+  const basemapRef = useRef(basemap)
+  const pulseRef = useRef(pulse)
+  useEffect(() => { pulseRef.current = pulse }, [pulse])
+  useEffect(() => { basemapRef.current = basemap }, [basemap])
   const handlers = useRef({ onClick, onFeatureClick, tooltip })
   handlers.current = { onClick, onFeatureClick, tooltip }
 
@@ -93,13 +108,18 @@ export function GeoMap({
     if (!el.current) return
     const m = new maplibregl.Map({
       container: el.current,
-      style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#0b0c0a' } }] },
+      style: structuredClone(STYLE),
       bounds, fitBoundsOptions: { padding: fitPadding(el.current, padding) }, attributionControl: { compact: true }, interactive,
       maxZoom: 16, minZoom: 3,
     })
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top-right')
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
-    m.on('load', () => { setReady(true); m.once('idle', () => setAcquiring(false)) })
+    m.on('load', () => {
+      m.addImage('atlas-hatch', patternImage('hatch'))
+      m.addImage('atlas-dots', patternImage('dots'))
+      ;(m.getSource('graticule') as maplibregl.GeoJSONSource).setData(GRATICULE)
+      setReady(true); if (import.meta.env.DEV) (window as any).__tmMap = m; m.once('idle', () => setAcquiring(false))
+    })
     let raf = 0
     const ticks = () => {
       cancelAnimationFrame(raf)
@@ -145,37 +165,62 @@ export function GeoMap({
   useEffect(() => {
     const m = map.current
     if (!m || !ready) return
-    for (const id of ['mask-edge', 'mask', 'basemap', 'relief', 'graticule', 'labels']) {
-      if (m.getLayer(id)) m.removeLayer(id)
-      if (m.getSource(id)) m.removeSource(id)
-    }
-    const firstData = () => m.getStyle().layers.find((l) => l.id.startsWith('rs-') || l.id.startsWith('ov-'))?.id
-    if (basemap !== 'none') {
-      const b = BASEMAPS[basemap]
-      const sat = basemap === 'satellite'
-      m.addSource('basemap', { type: 'raster', tiles: b.tiles, tileSize: 256, attribution: b.attribution, maxzoom: b.maxzoom })
-      m.addLayer({ id: 'basemap', type: 'raster', source: 'basemap', paint: sat
-        ? { 'raster-opacity': 0.92, 'raster-saturation': -0.35, 'raster-contrast': 0.05, 'raster-brightness-max': 0.78 }
-        : { 'raster-opacity': 0.3, 'raster-contrast': 0.3 } }, firstData())
-      if (!sat) {
-        m.addSource('relief', { type: 'raster', tiles: RELIEF_TILES, tileSize: 256, maxzoom: 13 })
-        m.addLayer({ id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-opacity': 0.62, 'raster-contrast': 0.5, 'raster-brightness-min': 0.04, 'raster-brightness-max': 0.7 } }, firstData())
-      }
-    }
-    m.addSource('graticule', { type: 'geojson', data: GRATICULE })
-    m.addLayer({ id: 'graticule', type: 'line', source: 'graticule', paint: { 'line-color': '#ece8df', 'line-opacity': basemap === 'satellite' ? 0.25 : 0.16, 'line-width': 0.6, 'line-dasharray': [3, 3] } }, firstData())
-    if (labels) {
-      m.addSource('labels', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16 })
-      m.addLayer({ id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.75 } })
-    }
-    // spotlight: the subject is Morocco; neighbouring land and sea recede
+    const sat = basemap === 'satellite', night = basemap === 'night'
+    const vis = (id: string, on: boolean) => m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+    vis('basemap-relief', basemap === 'relief'); vis('relief', basemap === 'relief' || night)
+    vis('basemap-satellite', sat); vis('land', !sat)
+    const satMeta = STYLE.metadata['pise:satellite']
+    const paint = (id: string, k: string, v: unknown) => m.setPaintProperty(id, k as any, v)
+    const base = (id: string, k: string) => (STYLE.layers.find((l: any) => l.id === id) as any).paint[k]
+    paint('sea', 'background-color', night ? NIGHT.sea : base('sea', 'background-color'))
+    paint('land', 'fill-color', night ? NIGHT.land : base('land', 'fill-color'))
+    paint('land', 'fill-opacity', night ? 1 : base('land', 'fill-opacity'))
+    paint('relief', 'raster-opacity', night ? 0.16 : base('relief', 'raster-opacity'))
+    paint('mask', 'fill-color', night ? NIGHT.mask : base('mask', 'fill-color'))
+    paint('mask-edge', 'line-color', night ? NIGHT.edge : base('mask-edge', 'line-color'))
+    paint('graticule', 'line-color', night ? NIGHT.grid : base('graticule', 'line-color'))
+    paint('mask', 'fill-opacity', sat ? satMeta['mask-opacity'] : night ? 0.85 : 0.72)
+    paint('graticule', 'line-opacity', sat ? satMeta['graticule-opacity'] : night ? 0.07 : 0.09)
+    for (const l of m.getStyle().layers) if (/^ov-.*-line$/.test(l.id)) paint(l.id, 'line-color', night ? NIGHT.line : OV.boundary['line-color'])
+    // spotlight: Morocco is plaster land set into a pale sea; neighbours recede under a sand veil; the national edge in ink
     const mask = spotlight(regionsGeo.data)
     if (mask) {
-      m.addSource('mask', { type: 'geojson', data: mask })
-      m.addLayer({ id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': '#070806', 'fill-opacity': basemap === 'satellite' ? 0.7 : 0.74, 'fill-antialias': false } })
-      m.addLayer({ id: 'mask-edge', type: 'line', source: 'mask', paint: { 'line-color': '#ece8df', 'line-opacity': 0.8, 'line-width': 1.6, 'line-blur': 0.3 } })
+      ;(m.getSource('mask') as maplibregl.GeoJSONSource).setData(mask)
+      ;(m.getSource('land') as maplibregl.GeoJSONSource).setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: (mask.geometry as GeoJSON.Polygon).coordinates.slice(1).map((r) => [r]) } } as any)
     }
   }, [basemap, ready, labels, regionsGeo.data])
+
+  // region labels — Schibsted Grotesk in ink on a plaster halo; Arabic toponyms shown when the data provides `name_ar`
+  useEffect(() => {
+    const m = map.current
+    if (!m || !ready || !labels || !regionsGeo.data) return
+    const size = (p: any) => (p?.bbox ? (p.bbox[2] - p.bbox[0]) * (p.bbox[3] - p.bbox[1]) : 0)
+    const feats = [...regionsGeo.data.features].sort((x, y) => size(y.properties) - size(x.properties))
+    const markers = feats.flatMap((f) => {
+      const p = f.properties as any
+      if (!p?.centroid) return []
+      const div = document.createElement('div')
+      div.className = 'region-label'
+      div.textContent = p.name ?? ''
+      if (p.name_ar) { const ar = document.createElement('span'); ar.lang = 'ar'; ar.dir = 'rtl'; ar.className = 'ar'; ar.textContent = p.name_ar; div.appendChild(ar) }
+      return [new maplibregl.Marker({ element: div }).setLngLat(p.centroid).addTo(m)]
+    })
+    // collision: larger regions keep their label; a label that would overlap an earlier one is hidden
+    const declutter = () => {
+      const kept: DOMRect[] = []
+      for (const mk of markers) {
+        const e = mk.getElement()
+        e.style.visibility = 'visible'
+        const r = e.getBoundingClientRect()
+        const hit = kept.some((k) => r.left < k.right + 4 && r.right > k.left - 4 && r.top < k.bottom + 2 && r.bottom > k.top - 2)
+        if (hit) e.style.visibility = 'hidden'
+        else kept.push(r)
+      }
+    }
+    requestAnimationFrame(declutter)
+    m.on('moveend', declutter); m.on('resize', declutter)
+    return () => { m.off('moveend', declutter); m.off('resize', declutter); markers.forEach((mk) => mk.remove()) }
+  }, [ready, labels, regionsGeo.data])
 
   // raster overlays
   useEffect(() => {
@@ -188,10 +233,10 @@ export function GeoMap({
     rasters.forEach((r) => {
       const id = `rs-${r.id}`
       const [w, s, e, n] = r.bounds
-      const before = m.getLayer('labels') ? 'labels' : undefined
+      const before = m.getLayer('mask') ? 'mask' : undefined
       if (!m.getSource(id)) {
         m.addSource(id, { type: 'image', url: r.url, coordinates: [[w, n], [e, n], [e, s], [w, s]] })
-        m.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: REDUCED_MOTION ? 0 : 650, delay: 0 }, 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } }, before)
+        m.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: REDUCED_MOTION ? 0 : 240, delay: 0 }, 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } }, before)
         requestAnimationFrame(() => { if (m.getLayer(id)) m.setPaintProperty(id, 'raster-opacity', r.opacity) })
       } else {
         m.setPaintProperty(id, 'raster-opacity', r.opacity)
@@ -207,7 +252,7 @@ export function GeoMap({
     const wanted = new Set(overlays.map((o) => `ov-${o.id}`))
     for (const l of [...m.getStyle().layers]) {
       if (l.id.startsWith('ov-')) {
-        const base = l.id.replace(/-(fill|line|pts|sel|hov)$/, '')
+        const base = l.id.replace(/-(fill|line|pts|sel|hov|prov)$/, '')
         if (!wanted.has(base)) m.removeLayer(l.id)
       }
     }
@@ -218,16 +263,22 @@ export function GeoMap({
       if (src) src.setData(o.data)
       else m.addSource(id, { type: 'geojson', data: o.data })
       const idp = o.idProperty ?? 'region_id'
+      const opacity = (o.opacity ?? 0.6) * (o.origin === 'model' || o.origin === 'synthetic' ? OV.modelOpacity : 1)
       if (o.kind === 'choropleth' || o.kind === 'outline') {
         if (!m.getLayer(`${id}-fill`))
-          m.addLayer({ id: `${id}-fill`, type: 'fill', source: id, paint: { 'fill-color': o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(236,232,223,0.02)', 'fill-opacity': o.opacity ?? 0.6 } }, m.getLayer('labels') ? 'labels' : undefined)
+          m.addLayer({ id: `${id}-fill`, type: 'fill', source: id, paint: { 'fill-color': o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : OV.outlineFill, 'fill-opacity': opacity } })
         else {
-          m.setPaintProperty(`${id}-fill`, 'fill-color', o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(236,232,223,0.02)')
-          m.setPaintProperty(`${id}-fill`, 'fill-opacity', o.opacity ?? 0.6)
+          m.setPaintProperty(`${id}-fill`, 'fill-color', o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : OV.outlineFill)
+          m.setPaintProperty(`${id}-fill`, 'fill-opacity', opacity)
         }
-        if (!m.getLayer(`${id}-line`)) m.addLayer({ id: `${id}-line`, type: 'line', source: id, paint: { 'line-color': '#ece8df', 'line-opacity': 0.38, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.6, 8, 1.2] } })
-        if (!m.getLayer(`${id}-hov`)) m.addLayer({ id: `${id}-hov`, type: 'line', source: id, metadata: { idp }, paint: { 'line-color': '#f6f3ec', 'line-width': 1.6, 'line-opacity': 0.95 }, filter: ['==', ['get', idp], '__none__'] })
-        if (!m.getLayer(`${id}-sel`)) m.addLayer({ id: `${id}-sel`, type: 'line', source: id, paint: { 'line-color': '#c9f24a', 'line-width': 2.4 }, filter: ['==', ['get', idp], ''] })
+        // provenance grammar: hatched (derived) or dotted (model) pattern over valued polygons
+        const pat = o.kind === 'choropleth' && (o.origin === 'derived' ? 'atlas-hatch' : o.origin === 'model' || o.origin === 'synthetic' ? 'atlas-dots' : null)
+        if (pat && !m.getLayer(`${id}-prov`)) m.addLayer({ id: `${id}-prov`, type: 'fill', source: id, paint: { 'fill-pattern': pat, 'fill-opacity': OV.patternOpacity }, filter: ['!=', ['get', o.property!], null] })
+        if (!pat && m.getLayer(`${id}-prov`)) m.removeLayer(`${id}-prov`)
+        if (!m.getLayer(`${id}-line`)) m.addLayer({ id: `${id}-line`, type: 'line', source: id, paint: { ...OV.boundary, ...(basemapRef.current === 'night' ? { 'line-color': NIGHT.line } : {}) } })
+        m.setPaintProperty(`${id}-line`, 'line-dasharray', o.origin === 'model' || o.origin === 'synthetic' ? OV.modelDash : [1, 0])
+        if (!m.getLayer(`${id}-hov`)) m.addLayer({ id: `${id}-hov`, type: 'line', source: id, metadata: { idp }, paint: { ...OV.hover }, filter: ['==', ['get', idp], '__none__'] })
+        if (!m.getLayer(`${id}-sel`)) m.addLayer({ id: `${id}-sel`, type: 'line', source: id, paint: { ...OV.selected }, filter: ['==', ['get', idp], ''] })
         m.setFilter(`${id}-sel`, ['==', ['get', idp], o.selectedId ?? ''])
       } else if (o.kind === 'points') {
         if (!m.getLayer(`${id}-pts`))
@@ -235,14 +286,46 @@ export function GeoMap({
             id: `${id}-pts`, type: 'circle', source: id,
             paint: {
               'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['+', 2.2, ['min', 3, ['/', ['coalesce', ['get', 'frp'], 0], 15]]], 9, ['+', 4, ['min', 6, ['/', ['coalesce', ['get', 'frp'], 0], 8]]]],
-              'circle-color': '#ff6a3d', 'circle-stroke-color': '#1a0a05', 'circle-stroke-width': 0.8, 'circle-opacity': o.opacity ?? 0.95,
+              ...OV.points, 'circle-opacity': o.opacity ?? 0.95,
             },
           })
         else m.setPaintProperty(`${id}-pts`, 'circle-opacity', o.opacity ?? 0.95)
+        if (pulseRef.current && !m.getLayer(`${id}-pulse`))
+          m.addLayer({ id: `${id}-pulse`, type: 'circle', source: id, paint: { 'circle-color': OV.points['circle-color'], 'circle-radius': 4, 'circle-opacity': 0, 'circle-stroke-width': 0 } }, `${id}-pts`)
         m.moveLayer(`${id}-pts`)
       }
     })
   }, [overlays, ready])
+
+  // breathing halo under fire points: one rAF loop for every *-pulse layer
+  useEffect(() => {
+    const m = map.current
+    if (!m || !ready || !pulse || reducedMotion()) return
+    let raf = 0
+    const t0 = performance.now()
+    const frame = (t: number) => {
+      const k = ((t - t0) % 2200) / 2200
+      for (const l of m.getStyle()?.layers ?? []) if (l.id.endsWith('-pulse')) {
+        m.setPaintProperty(l.id, 'circle-radius', 3 + k * 14)
+        m.setPaintProperty(l.id, 'circle-opacity', 0.45 * (1 - k))
+      }
+      raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [ready, pulse])
+
+  // camera tour (hero): ease from view to view, slowly, forever; never under reduced motion
+  const tourKey = JSON.stringify(tour ?? null)
+  useEffect(() => {
+    const m = map.current
+    if (!m || !ready || !tour?.length || reducedMotion()) return
+    let i = 0, stop = false
+    const next = () => { if (stop) return; const v = tour[i++ % tour.length]; m.easeTo({ ...v, duration: 9000, easing: (x) => x * (2 - x) }); m.once('moveend', () => { if (!stop) setTimeout(next, 600) }) }
+    const t = setTimeout(next, 1200)
+    return () => { stop = true; clearTimeout(t); m.stop() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, tourKey])
 
   // bounds changes
   const bkey = JSON.stringify(bounds)
@@ -252,7 +335,7 @@ export function GeoMap({
   }, [bkey, ready])
 
   return (
-    <div className={className ?? 'map-root'}>
+    <div className={clsx('geomap', basemap === 'night' && 'night', className)}>
       <div ref={el} style={{ position: 'absolute', inset: 0 }} aria-label="Interactive map" role="region" aria-busy={acquiring} />
       {acquiring && <div className="map-scan" data-label="Acquiring tiles" aria-hidden />}
       {hover && tooltip && (() => { const c = tooltip(hover.id, hover.props); return c ? <div className="tooltip map-tip" style={{ left: hover.x, top: hover.y }}>{c}</div> : null })()}

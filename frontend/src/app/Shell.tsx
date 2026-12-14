@@ -1,203 +1,218 @@
+// The PISÉ shell. No sidebar: a thin bar with the hazard switch (the product's five main views), a search dialog
+// (Ctrl K) and an index sheet listing every page with the question it answers. Pages own the rest of the screen.
 import clsx from 'clsx'
-import {
-  Activity, BarChart3, Bell, BookOpenText, ChevronsLeft, Clock3, Database, FlaskConical, Lightbulb, MapPin, Menu,
-  Satellite, Search, Settings, X,
-} from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Bell, CornerDownLeft, Search, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { ProvenanceKey } from '../components/kit'
+import { TerraMark } from '../components/icons'
 import { useAuth, useDatasets, useHealth, useInsights, useLayers, useRegions } from '../hooks/useApi'
-import { IcoAtlas, IcoBriefing, IcoDrought, IcoFire, IcoFlood, IcoLand, TerraMark } from '../components/icons'
 import { useI18n } from './i18n'
 import { MISSIONS, type MissionKey } from './missions'
 
-export const NAV: { group: string; items: { to: string; key: string; icon: ReactNode; tag?: string }[] }[] = [
+type Item = { to: string; key: MissionKey; short?: string; hazard?: 'flood' | 'fire' | 'drought' | 'land' }
+const NAV: { group: string; items: Item[] }[] = [
   { group: 'g_intel', items: [
-    { to: '/', key: 'overview', icon: <IcoBriefing /> },
-    { to: '/map', key: 'riskmap', icon: <IcoAtlas /> },
-    { to: '/flood', key: 'flood', icon: <IcoFlood />, tag: 'P1' },
-    { to: '/fire', key: 'fire', icon: <IcoFire /> },
-    { to: '/drought', key: 'drought', icon: <IcoDrought /> },
-    { to: '/land', key: 'land', icon: <IcoLand /> },
+    { to: '/', key: 'overview', short: 'n_overview' },
+    { to: '/flood', key: 'flood', short: 'n_flood', hazard: 'flood' },
+    { to: '/fire', key: 'fire', short: 'n_fire', hazard: 'fire' },
+    { to: '/drought', key: 'drought', short: 'n_drought', hazard: 'drought' },
+    { to: '/land', key: 'land', short: 'n_land', hazard: 'land' },
+    { to: '/map', key: 'riskmap' },
   ] },
-  { group: 'g_explore', items: [
-    { to: '/satellite', key: 'satellite', icon: <Satellite /> },
-    { to: '/temporal', key: 'temporal', icon: <Clock3 /> },
-    { to: '/insights', key: 'insights', icon: <Lightbulb /> },
-  ] },
-  { group: 'g_science', items: [
-    { to: '/data', key: 'data', icon: <Database /> },
-    { to: '/models', key: 'models', icon: <FlaskConical /> },
-    { to: '/reports', key: 'reports', icon: <BookOpenText /> },
-  ] },
-  { group: 'g_platform', items: [
-    { to: '/monitoring', key: 'monitoring', icon: <Activity /> },
-    { to: '/settings', key: 'settings', icon: <Settings /> },
-  ] },
+  { group: 'g_explore', items: [{ to: '/satellite', key: 'satellite' }, { to: '/temporal', key: 'temporal' }, { to: '/insights', key: 'insights' }] },
+  { group: 'g_science', items: [{ to: '/data', key: 'data' }, { to: '/models', key: 'models' }, { to: '/reports', key: 'reports' }] },
+  { group: 'g_platform', items: [{ to: '/monitoring', key: 'monitoring' }, { to: '/settings', key: 'settings' }] },
 ]
+const ALL = NAV.flatMap((g) => g.items)
+const SWITCH = ALL.filter((i) => i.short)
 
-function GlobalSearch() {
+/** Closes on Escape and returns focus to the opener; focus starts inside the sheet. */
+function useSheet(open: boolean, close: () => void, first: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!open) return
+    const opener = document.activeElement as HTMLElement | null
+    first.current?.focus()
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    window.addEventListener('keydown', k)
+    document.body.classList.add('sheet-open')
+    return () => { window.removeEventListener('keydown', k); document.body.classList.remove('sheet-open'); opener?.focus?.() }
+  }, [open, close, first])
+}
+
+function SearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n()
   const nav = useNavigate()
   const [q, setQ] = useState('')
-  const [open, setOpen] = useState(false)
   const [sel, setSel] = useState(0)
   const regions = useRegions()
   const layers = useLayers()
   const datasets = useDatasets()
-  const inputRef = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); inputRef.current?.focus() }
-    }
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [])
+  const input = useRef<HTMLInputElement>(null)
+  useSheet(open, onClose, input)
   const results = useMemo(() => {
     const s = q.trim().toLowerCase()
-    if (s.length < 2) return []
     const out: { label: string; kind: string; to: string }[] = []
+    if (s.length < 2) return out
+    ALL.forEach((i) => t(i.key).toLowerCase().includes(s) && out.push({ label: t(i.key), kind: 'page', to: i.to }))
     regions.data?.forEach((r) => r.name.toLowerCase().includes(s) && out.push({ label: r.name, kind: 'region', to: `/temporal?region=${r.id}` }))
     layers.data?.forEach((l) => l.title.toLowerCase().includes(s) && out.push({ label: l.title, kind: 'layer', to: `/map?layer=${encodeURIComponent(l.id)}` }))
     datasets.data?.forEach((d) => d.name.toLowerCase().includes(s) && out.push({ label: d.name, kind: 'dataset', to: `/data?dataset=${encodeURIComponent(d.id)}` }))
-    NAV.flatMap((g) => g.items).forEach((i) => t(i.key).toLowerCase().includes(s) && out.push({ label: t(i.key), kind: 'page', to: i.to }))
-    return out.slice(0, 12)
+    return out.slice(0, 14)
   }, [q, regions.data, layers.data, datasets.data, t])
-  const go = (to: string) => { nav(to); setQ(''); setOpen(false) }
+  if (!open) return null
+  const go = (to: string) => { nav(to); setQ(''); onClose() }
   return (
-    <div className="search" onBlur={() => setTimeout(() => setOpen(false), 150)}>
-      <Search />
-      <input ref={inputRef} value={q} placeholder={t('search')} aria-label="Global search" onFocus={() => setOpen(true)}
-        onChange={(e) => { setQ(e.target.value); setSel(0); setOpen(true) }}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') setSel((v) => Math.min(v + 1, results.length - 1))
-          if (e.key === 'ArrowUp') setSel((v) => Math.max(v - 1, 0))
-          if (e.key === 'Enter' && results[sel]) go(results[sel].to)
-          if (e.key === 'Escape') setOpen(false)
-        }} />
-      {!q && <kbd>Ctrl K</kbd>}
-      {open && q.length >= 2 && (
-        <div className="search-results" role="listbox">
-          {results.length === 0 && <div className="faint" style={{ padding: 10, fontSize: 12.5 }}>No match for “{q}”.</div>}
+    <div className="sheet-veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="search-sheet" role="dialog" aria-modal="true" aria-label={t('searchBtn')}>
+        <label className="ss-field">
+          <Search aria-hidden />
+          <input ref={input} value={q} placeholder={t('search')} aria-label={t('search')} role="combobox" aria-expanded={results.length > 0} aria-controls="ss-results"
+            onChange={(e) => { setQ(e.target.value); setSel(0) }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') { e.preventDefault(); setSel((v) => Math.min(v + 1, results.length - 1)) }
+              if (e.key === 'ArrowUp') { e.preventDefault(); setSel((v) => Math.max(v - 1, 0)) }
+              if (e.key === 'Enter' && results[sel]) go(results[sel].to)
+            }} />
+          <kbd>Esc</kbd>
+        </label>
+        <div className="ss-results" id="ss-results" role="listbox">
+          {q.trim().length < 2 && <p className="ss-hint">{t('ss_hint')}</p>}
+          {q.trim().length >= 2 && results.length === 0 && <p className="ss-hint">{t('ss_none')} « {q} ».</p>}
           {results.map((r, i) => (
-            <button key={r.kind + r.label} role="option" aria-selected={i === sel} onMouseDown={() => go(r.to)}>
-              {r.label}<span className="kind">{r.kind}</span>
+            <button key={r.kind + r.to} role="option" aria-selected={i === sel} onMouseEnter={() => setSel(i)} onClick={() => go(r.to)}>
+              <span className="ss-kind">{r.kind}</span><span className="ss-label">{r.label}</span>{i === sel && <CornerDownLeft aria-hidden />}
             </button>
           ))}
         </div>
-      )}
+      </div>
+    </div>
+  )
+}
+
+function IndexSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t, lang } = useI18n()
+  const btn = useRef<HTMLButtonElement>(null)
+  useSheet(open, onClose, btn)
+  if (!open) return null
+  return (
+    <div className="sheet-veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <nav className="index-sheet" aria-label={t('index')}>
+        <div className="is-head"><span>{t('index')}</span><button ref={btn} className="icon-btn" onClick={onClose} aria-label={t('close')}><X /></button></div>
+        <div className="is-groups">
+          {NAV.map((g) => (
+            <div key={g.group} className="is-group">
+              <h2>{t(g.group)}</h2>
+              {g.items.map((i) => (
+                <NavLink key={i.to} to={i.to} end={i.to === '/'} onClick={onClose} className={clsx(i.hazard && `hz-${i.hazard}`)}>
+                  <span className="is-title">{t(i.key)}</span>
+                  <span className="is-q">{(MISSIONS[i.key][lang] ?? MISSIONS[i.key].en).question}</span>
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </div>
+      </nav>
     </div>
   )
 }
 
 function Notifications() {
+  const { lang } = useI18n()
+  const fr = lang === 'fr'
   const [open, setOpen] = useState(false)
   const ins = useInsights()
   const items = (ins.data?.insights ?? []).filter((i) => i.severity !== 'info').slice(0, 6)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', off); window.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', off); window.removeEventListener('keydown', esc) }
+  }, [open])
   return (
-    <div style={{ position: 'relative' }}>
-      <button className="icon-btn" aria-label="Notifications" onClick={() => setOpen((o) => !o)}>
-        <Bell />{items.length > 0 && <span className="dot" />}
+    <div className="notif" ref={ref}>
+      <button className="icon-btn" aria-label={fr ? 'Indicateurs notables' : 'Notable indicators'} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Bell />{items.length > 0 && <span className="dot" aria-hidden />}
       </button>
       {open && (
-        <div className="popover" role="dialog" aria-label="Notifications">
-          <header>Notable indicators <span className="faint mono" style={{ fontSize: 11 }}>evidence-bound</span></header>
-          {items.length === 0 && <div className="state"><p>No warning-level indicators in the current results.</p></div>}
+        <div className="popover" role="dialog" aria-label={fr ? 'Indicateurs notables' : 'Notable indicators'}>
+          <header>{fr ? 'Indicateurs notables' : 'Notable indicators'}</header>
+          {items.length === 0 && <p className="pop-empty">{fr ? 'Aucun indicateur au-delà des seuils dans les résultats actuels.' : 'No indicator beyond its threshold in the current results.'}</p>}
           {items.map((i, k) => (
-            <div key={k} className="item">
-              <BarChart3 style={{ color: i.severity === 'critical' ? 'var(--critical)' : 'var(--warning)' }} />
-              <div>
-                <div style={{ fontWeight: 500 }}>{i.title}</div>
-                <div className="muted" style={{ fontSize: 12 }}>{i.statement}</div>
-                <div className="faint" style={{ fontSize: 11, marginTop: 4 }}>{i.type} · {i.caveat}</div>
-              </div>
+            <div key={k} className="pop-item">
+              <b>{i.title}</b>
+              <span>{i.statement}</span>
+              <small>{i.type} · {i.caveat}</small>
             </div>
           ))}
-          <div className="item" style={{ display: 'block', fontSize: 11.5 }} >
-            <span className="faint">These are indicator thresholds on computed results, not official alerts or warnings.</span>
-          </div>
+          <footer>{fr ? 'Seuils appliqués à des résultats calculés — pas des alertes officielles.' : 'Thresholds on computed results — not official alerts.'}</footer>
         </div>
       )}
     </div>
   )
 }
 
-const TITLES: Record<string, [string, string]> = {
-  '/': ['overview', '01 · Intelligence'], '/map': ['riskmap', '01 · Atlas workspace'], '/flood': ['flood', '01 · Priority module'], '/fire': ['fire', '01 · Risk domain'],
-  '/drought': ['drought', '01 · Risk domain'], '/land': ['land', '01 · Risk domain'], '/satellite': ['satellite', '02 · Exploration'], '/temporal': ['temporal', '02 · Exploration'],
-  '/insights': ['insights', '02 · Evidence-bound'], '/data': ['data', '03 · Catalog & provenance'], '/models': ['models', '03 · Experiments & registry'],
-  '/reports': ['reports', '03 · Structured outputs'], '/monitoring': ['monitoring', '04 · Technical health'], '/settings': ['settings', '04 · Platform'],
-}
-
-/** Extent of the 12 ADM1 regions, computed from data/regions/morocco_adm1.geojson (geoBoundaries). */
-const EXTENT = ['20°46′N – 35°55′N', '17°06′W – 1°00′W']
-
 export function Shell() {
   const { t } = useI18n()
-  const [collapsed, setCollapsed] = useState(localStorage.getItem('tm.nav') === 'c')
-  const [navOpen, setNavOpen] = useState(false)
   const loc = useLocation()
+  const nav = useNavigate()
   const health = useHealth()
   const { user } = useAuth()
-  const nav = useNavigate()
-  const [title, eyebrow] = TITLES[loc.pathname] ?? ['notfound', '']
-  const domain = MISSIONS[title as MissionKey]?.domain ?? 'platform'
+  const [sheet, setSheet] = useState<'search' | 'index' | null>(null)
+  const close = useMemo(() => () => setSheet(null), [])
+  const page = ALL.find((i) => (i.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(i.to)))
   const demo = health.data?.data_mode === 'demo'
   const apiOk = health.data?.status === 'ok'
-  useEffect(() => { document.title = `${t(title)} · TerraMind` }, [title, t])
+  useEffect(() => { document.title = page ? `${t(page.key)} · TerraMind` : 'TerraMind' }, [page, t])
+  useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSheet('search') } }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [])
+  const secondary = page && !page.short ? page : null
   return (
-    <div className={clsx('shell', collapsed && 'collapsed', navOpen && 'nav-open')} onClick={(e) => { if (navOpen && e.target === e.currentTarget) setNavOpen(false) }}>
-      <aside className="sidebar on-dark" aria-label="Main navigation">
-        <NavLink to="/" className="brand" aria-label="TerraMind — briefing">
+    <div className={clsx('app', page?.hazard && `hz-${page.hazard}`)}>
+      <a className="skip" href="#main">{t('skip')}</a>
+      <header className="bar">
+        <NavLink to="/" className="brand" aria-label="TerraMind">
           <TerraMark className="brand-mark" />
-          <div className="brand-text">
-            <div className="brand-name">Terra<em>mind</em></div>
-            <div className="brand-sub">Earth Observatory · MA</div>
-          </div>
+          <span className="brand-name">TerraMind</span>
+          <span className="brand-sub">{t('brand_sub')}</span>
         </NavLink>
-        <nav className="nav" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) setNavOpen(false) }}>
-          {NAV.map((g, gi) => (
-            <div key={g.group}>
-              <div className="nav-group"><span className="num">{String(gi + 1).padStart(2, '0')}</span>{t(g.group)}</div>
-              {g.items.map((i) => (
-                <NavLink key={i.to} to={i.to} end={i.to === '/'} title={t(i.key)} className={({ isActive }) => clsx(isActive && 'active')}>
-                  {i.icon}<span>{t(i.key)}</span>{i.tag && <em className="nav-tag">{i.tag}</em>}
-                </NavLink>
-              ))}
-            </div>
+        <nav className="switch" aria-label={t('g_hazards')}>
+          {SWITCH.map((i) => (
+            <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => clsx(i.hazard && `hz-${i.hazard}`, isActive && 'on')}>
+              {i.hazard && <i className="sw-chip" aria-hidden />}{t(i.short!)}
+            </NavLink>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          <div className="sidebar-coords" title="Extent of the 12 regional boundaries (geoBoundaries ADM1)">MAR · ADM1 · EPSG:4326<br />{EXTENT[0]}<br />{EXTENT[1]}</div>
-          <button className="collapse-btn" onClick={() => { setCollapsed((c) => !c); localStorage.setItem('tm.nav', collapsed ? 'o' : 'c') }} aria-label="Toggle navigation">
-            <ChevronsLeft style={{ transform: collapsed ? 'rotate(180deg)' : undefined, transition: 'transform .25s' }} />
-            {!collapsed && <span>{t('collapse')}</span>}
-          </button>
-        </div>
-      </aside>
-      <div className="main">
-        <header className="topbar">
-          <button className="icon-btn menu-btn" onClick={() => setNavOpen((o) => !o)} aria-label="Open navigation" aria-expanded={navOpen}>
-            {navOpen ? <X /> : <Menu />}
-          </button>
-          <div className="crumbs">
-            <span className="eyebrow">{eyebrow}</span>
-            <h1>{t(title)}</h1>
-          </div>
-          <span className="geo-context" title="Geographic scope of every analysis in this workspace"><MapPin />Morocco · 12 regions</span>
-          <div className="spacer" />
-          <GlobalSearch />
-          <span className={clsx('status-line', demo && 'demo', !health.isLoading && !apiOk && 'bad')} title={(demo ? 'Synthetic demonstration datasets only' : 'Results come from real ingested datasets; each result shows its origin') + ' · API status from /health'}>
-            <i />{demo ? t('demo') : t('real')}<span className="sep">/</span><span>{health.isLoading ? 'API…' : apiOk ? `API ${health.data!.version}` : 'API offline'}</span>
+        <div className="bar-right">
+          {secondary && <span className="bar-page">{t(secondary.key)}</span>}
+          <NavLink to="/map" className={({ isActive }) => clsx('bar-link', isActive && 'on')}>{t('map')}</NavLink>
+          <button className="bar-search" onClick={() => setSheet('search')} aria-label={t('searchBtn')}><Search aria-hidden /><span>{t('searchBtn')}</span><kbd>Ctrl K</kbd></button>
+          <span className={clsx('status', demo && 'demo', !health.isLoading && !apiOk && 'down')} title="/health">
+            <i aria-hidden />{health.isLoading ? 'API…' : !apiOk ? t('api_down') : demo ? t('demo') : t('real')}
           </span>
           <Notifications />
-          <button className="avatar" onClick={() => nav('/settings')} aria-label="Profile and settings" title={user ? `${user.email} (${user.role})` : 'Sign in'}>
-            {user ? user.email.slice(0, 2).toUpperCase() : 'IN'}
+          <button className="avatar" onClick={() => nav('/settings')} aria-label={t('account')} title={user ? `${user.email} (${user.role})` : t('signin')}>
+            {user ? user.email.slice(0, 2).toUpperCase() : '—'}
           </button>
-        </header>
-        <main className="content" id="content" data-domain={domain}>
-          <Outlet />
-        </main>
-      </div>
+          <button className="index-btn" onClick={() => setSheet('index')} aria-label={t('menu')} aria-haspopup="dialog"><span className="ib-lines" aria-hidden><i /><i /><i /></span><span className="ib-t">{t('index')}</span></button>
+        </div>
+      </header>
+      <main id="main" className="main" tabIndex={-1}>
+        <div className="route" key={loc.pathname}><Outlet /></div>
+      </main>
+      <footer className="foot">
+        <ProvenanceKey />
+        <span>{t('foot_note')}</span>
+      </footer>
+      <SearchSheet open={sheet === 'search'} onClose={close} />
+      <IndexSheet open={sheet === 'index'} onClose={close} />
     </div>
   )
 }
+
