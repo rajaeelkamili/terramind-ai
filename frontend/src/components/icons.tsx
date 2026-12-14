@@ -30,21 +30,16 @@ export const IcoLand = (p: P) => (
   <svg {...base(p)}><path d="M3 13.5c3-1 6 1 9 0s6-1 9 0" /><path d="M3 17c3-1 6 1 9 0s6-1 9 0" strokeDasharray="1.5 2.5" /><path d="M3 20.5c3-1 6 1 9 0s6-1 9 0" /><path d="M12 12.5V7M12 9c0-2 1.6-3.5 4-3.5 0 2.1-1.8 3.5-4 3.5ZM12 10.5c0-1.6-1.3-2.8-3.2-2.8 0 1.7 1.4 2.8 3.2 2.8Z" /></svg>
 )
 
-/** The TerraMind mark: an observation aperture. The Earth's limb inside a reticle frame, three swath lines of a
- *  sensor pass across it, and the one observed pixel in signal chartreuse. Works in one colour. */
-export function TerraMark({ className, mono = false }: { className?: string; mono?: boolean }) {
-  const ink = mono ? 'currentColor' : '#ECE8DF'
+/** The TerraMind mark: a cross-section of a pisé (rammed-earth) wall — courses of earth of unequal height, like
+ *  strata of ground and of evidence. A solid block, so it never reads as a menu icon. Works in one colour at 16 px. */
+export function TerraMark({ className }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 40 40" fill="none" aria-hidden>
-      <path d="M2 7V2h5M33 2h5v5M38 33v5h-5M7 38H2v-5" stroke={ink} strokeOpacity=".5" strokeWidth="1" />
-      <circle cx="20" cy="20" r="12.5" stroke={ink} strokeWidth="1.4" />
-      <clipPath id="tm-limb"><circle cx="20" cy="20" r="12.5" /></clipPath>
-      <g clipPath="url(#tm-limb)" stroke={ink} strokeWidth="1.1">
-        <path d="M4 21.5h32" strokeOpacity=".85" />
-        <path d="M4 25.5h32" strokeOpacity=".55" />
-        <path d="M4 29.5h32" strokeOpacity=".3" />
-      </g>
-      <rect x="22.5" y="13.5" width="4" height="4" fill={mono ? 'currentColor' : '#C9F24A'} />
+    <svg className={className} viewBox="0 0 32 32" fill="currentColor" aria-hidden>
+      <path d="M3 3h26v6.5H3z" />
+      <path d="M3 11h26v4H3z" opacity="0.62" />
+      <path d="M3 16.5h26v7H3z" opacity="0.82" />
+      <path d="M3 25h26v4H3z" opacity="0.42" />
+      <path d="M11 3v6.5M21 11v4M8 16.5v7M18 25v4" stroke="var(--plaster)" strokeWidth="1.2" />
     </svg>
   )
 }

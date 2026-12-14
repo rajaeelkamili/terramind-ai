@@ -29,8 +29,17 @@ function niceTicks(min: number, max: number, n = 5) {
   return out
 }
 
+/** ISO dates on an axis read as « janv. 2012 » / « Jan 2012 » (or just the year on 1 January); other labels pass through. */
+function dateTick(s: string) {
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(s)
+  if (!m) return s
+  if (m[2] === '01' && (!m[3] || m[3] === '01')) return m[1]
+  const lang = typeof document !== 'undefined' ? document.documentElement.lang || 'en' : 'en'
+  return new Intl.DateTimeFormat(lang, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(+m[1], +m[2] - 1, 1)))
+}
+
 export function LineChart({
-  x, series, height = 240, yLabel, zeroLine, bands, formatX = (s) => s, formatY = (v) => v.toFixed(2), area, annotations,
+  x, series, height = 240, yLabel, zeroLine, bands, formatX = dateTick, formatY = (v) => v.toFixed(2), area, annotations,
 }: {
   /** editorial call-outs pinned to a data point of series 0 (index into x) */
   annotations?: { i: number; label: string; align?: 'left' | 'right'; row?: number }[]

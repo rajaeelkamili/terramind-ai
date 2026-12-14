@@ -1,65 +1,85 @@
-import { useEffect, useState } from 'react'
+// Temporal — one region's climate record as a dossier. The region list is the primary control (a strip of the 12
+// regions, not a dropdown), the time window the second; every series below follows both.
 import { useSearchParams } from 'react-router-dom'
+import { useState } from 'react'
 import { ColumnBars, LineChart } from '../../charts/charts'
-import { Async, Callout, OriginBadge, Panel, prettyRegion, Mission } from '../../components/ui'
+import { Block, Dossier, PageHead, ProvenanceTag, Sec, Seg } from '../../components/kit'
+import { Async, Callout, prettyRegion, useMission } from '../../components/ui'
 import { useDroughtRegion, useFireRegion, useRegions } from '../../hooks/useApi'
+import { useI18n } from '../../app/i18n'
 
 const RANGES = { '5y': 60, '15y': 180, '30y': 360, all: 10_000 } as const
 type Range = keyof typeof RANGES
 
 export default function Temporal() {
+  const { lang } = useI18n()
+  const fr = lang === 'fr'
+  const mission = useMission('temporal')
   const regions = useRegions()
   const [params, setParams] = useSearchParams()
   const region = params.get('region') ?? regions.data?.[0]?.id ?? null
   const d = useDroughtRegion(region)
   const f = useFireRegion(region)
   const [range, setRange] = useState<Range>('15y')
-  useEffect(() => { document.title = `Temporal · ${region ?? ''} · TerraMind AI` }, [region])
+  const sections = [
+    { id: 'rain', label: fr ? 'Précipitations' : 'Precipitation' },
+    { id: 'indices', label: fr ? 'Indices' : 'Indices' },
+    { id: 'heat', label: fr ? 'Température et feu' : 'Heat and fire' },
+  ]
 
   return (
-    <div className="page">
-      <div className="hero">
-        <div>
-          <div className="eyebrow">Temporal analysis · per region</div>
-          <h2>{region ? prettyRegion(region) : 'Region'} — climate record</h2>
-          <p>Monthly precipitation from NASA POWER (MERRA-2-based, ~0.5°), standardized indices and temperature anomalies, plus the daily fire-weather record. All series are area-means of ingested gridded products — values at a specific village can differ.</p>
-        </div>
-        <div className="row" style={{ gap: 10 }}>
-          <select aria-label="Region" value={region ?? ''} onChange={(e) => setParams({ region: e.target.value })}>
-            {regions.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
-          <div className="seg">{(Object.keys(RANGES) as Range[]).map((k) => <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>{k}</button>)}</div>
-        </div>
+    <Dossier sections={sections} head={<>
+      <PageHead kicker={fr ? 'Analyse temporelle · par région' : 'Temporal analysis · per region'}
+        title={region ? prettyRegion(region) : (fr ? 'Région' : 'Region')}
+        lede={fr ? 'Précipitations mensuelles NASA POWER (~0,5°), indices standardisés, anomalies de température et météo du feu quotidienne. Moyennes sur la région : une valeur au village peut différer.' : 'NASA POWER monthly precipitation (~0.5°), standardized indices, temperature anomalies and daily fire weather. Area means: a value at a given village can differ.'}
+        question={mission.question} />
+      <div className="region-strip" role="radiogroup" aria-label={fr ? 'Région' : 'Region'}>
+        {regions.isLoading && <div className="skeleton" style={{ height: 34, width: '100%' }} />}
+        {regions.data?.map((r) => (
+          <button key={r.id} role="radio" aria-checked={r.id === region} onClick={() => setParams({ region: r.id })}>{r.name}</button>
+        ))}
       </div>
-      <Mission k="temporal" />
-      <Async q={d} what="climate series" h={360}>{(r) => {
+      <div className="row wrap" style={{ marginTop: 14 }}>
+        <span className="faint" style={{ fontSize: 13 }}>{fr ? 'Fenêtre' : 'Window'}</span>
+        <Seg label={fr ? 'Fenêtre temporelle' : 'Time window'} value={range} onChange={setRange} options={(Object.keys(RANGES) as Range[]).map((k) => [k, k === 'all' ? (fr ? 'tout' : 'all') : k.replace('y', fr ? ' ans' : ' yrs')] as const)} />
+      </div>
+    </>}>
+      <Async q={d} what={fr ? 'les séries climatiques' : 'climate series'} h={360}>{(r) => {
         const s = (r.series ?? []).slice(-RANGES[range])
         const x = s.map((p) => p.month)
         const annual = Object.entries(r.annual_precip_mm ?? {}).sort().slice(-30)
         return (
-          <div className="grid cols-12">
-            <Panel className="span-12" title="Monthly precipitation" subtitle="mm / month" foot={<OriginBadge origin="observed" />}>
-              <LineChart x={x} height={220} area formatY={(v) => v.toFixed(0)} series={[{ key: 'p', label: 'Precipitation', color: 'var(--series-1)', values: s.map((p) => p.precip_mm) }]} />
-            </Panel>
-            <Panel className="span-6" title="Standardized Precipitation Index" subtitle="SPI-3 and SPI-12 (gamma fit per calendar month, 1991–2020)" foot={<OriginBadge origin="derived" />}>
-              <LineChart x={x} height={220} zeroLine series={[{ key: 's3', label: 'SPI-3', color: 'var(--series-1)', values: s.map((p) => p.spi3) }, { key: 's12', label: 'SPI-12', color: 'var(--series-2)', values: s.map((p) => p.spi12) }]} />
-            </Panel>
-            <Panel className="span-6" title="Temperature anomaly" subtitle="°C vs 1991–2020 monthly climatology" foot={<OriginBadge origin="derived" />}>
-              <LineChart x={x} height={220} zeroLine formatY={(v) => v.toFixed(1)} series={[{ key: 't', label: 'T anomaly', color: 'var(--series-2)', values: s.map((p) => p.t_anom) }]} />
-            </Panel>
-            <Panel className="span-6" title="Annual precipitation totals" subtitle="Complete years only">
-              {annual.length ? <ColumnBars data={annual.map(([y, v]) => ({ label: y.slice(2), value: v }))} format={(v) => `${v.toFixed(0)} mm`} height={170} /> : <div className="faint">Not available.</div>}
-            </Panel>
-            <Panel className="span-6" title="Daily Hot-Dry-Windy index" subtitle="Last 365 days" foot={<OriginBadge origin="derived" />}>
-              <Async q={f} what="fire weather" h={170}>{(fw) => {
-                const ss = (fw.series ?? []).slice(-365)
-                return <LineChart x={ss.map((p) => p.date)} height={170} formatY={(v) => v.toFixed(0)} series={[{ key: 'h', label: 'HDW', color: 'var(--dom-fire)', values: ss.map((p) => p.hdw) }]} />
-              }}</Async>
-            </Panel>
-            {(r.unreliable_months_fraction_spi3 ?? 0) > 0.3 && <div className="span-12"><Callout kind="warning">This region has many months with near-zero precipitation; SPI is statistically fragile there and should be read alongside raw totals.</Callout></div>}
-          </div>
+          <>
+            <Sec id="rain" title={fr ? 'Précipitations' : 'Precipitation'} note={fr ? 'mm par mois et totaux annuels' : 'mm per month and annual totals'}>
+              <Block foot={<ProvenanceTag type="observed" source="NASA POWER" />}>
+                <LineChart x={x} height={240} area formatY={(v) => v.toFixed(0)} series={[{ key: 'p', label: fr ? 'Précipitations' : 'Precipitation', color: 'var(--flood)', values: s.map((p) => p.precip_mm) }]} />
+              </Block>
+              <Block title={fr ? 'Totaux annuels' : 'Annual totals'} note={fr ? 'Années complètes uniquement' : 'Complete years only'}>
+                {annual.length ? <ColumnBars data={annual.map(([y, v]) => ({ label: y.slice(2), value: v }))} format={(v) => `${v.toFixed(0)} mm`} height={170} color="var(--flood)" /> : <p className="faint">{fr ? 'Non disponible.' : 'Not available.'}</p>}
+              </Block>
+            </Sec>
+            <Sec id="indices" title={fr ? 'Indice de précipitations standardisé' : 'Standardized Precipitation Index'} note={fr ? 'loi gamma par mois calendaire, 1991–2020' : 'gamma fit per calendar month, 1991–2020'}>
+              <Block foot={<ProvenanceTag type="derived" source="NASA POWER" />}>
+                <LineChart x={x} height={240} zeroLine series={[{ key: 's3', label: 'SPI-3', color: 'var(--series-1)', values: s.map((p) => p.spi3) }, { key: 's12', label: 'SPI-12', color: 'var(--drought-mark)', values: s.map((p) => p.spi12) }]} />
+              </Block>
+              {(r.unreliable_months_fraction_spi3 ?? 0) > 0.3 && <Callout kind="warning">{fr ? 'Beaucoup de mois quasi sans pluie dans cette région : le SPI y est fragile, à lire avec les totaux bruts.' : 'This region has many months with near-zero precipitation; SPI is fragile there and should be read alongside raw totals.'}</Callout>}
+            </Sec>
+            <Sec id="heat" title={fr ? 'Température et météo du feu' : 'Temperature and fire weather'}>
+              <div className="two">
+                <Block title={fr ? 'Anomalie de température' : 'Temperature anomaly'} note={fr ? '°C vs climatologie 1991–2020' : '°C vs 1991–2020 climatology'} foot={<ProvenanceTag type="derived" source="NASA POWER" />}>
+                  <LineChart x={x} height={200} zeroLine formatY={(v) => v.toFixed(1)} series={[{ key: 't', label: fr ? 'Anomalie T' : 'T anomaly', color: 'var(--fire)', values: s.map((p) => p.t_anom) }]} />
+                </Block>
+                <Block title={fr ? 'Indice Hot-Dry-Windy quotidien' : 'Daily Hot-Dry-Windy index'} note={fr ? '365 derniers jours' : 'Last 365 days'} foot={<ProvenanceTag type="derived" source="NASA POWER" />}>
+                  <Async q={f} what={fr ? 'la météo du feu' : 'fire weather'} h={200}>{(fw) => {
+                    const ss = (fw.series ?? []).slice(-365)
+                    return <LineChart x={ss.map((p) => p.date)} height={200} formatY={(v) => v.toFixed(0)} series={[{ key: 'h', label: 'HDW', color: 'var(--fire)', values: ss.map((p) => p.hdw) }]} />
+                  }}</Async>
+                </Block>
+              </div>
+            </Sec>
+          </>
         )
       }}</Async>
-    </div>
+    </Dossier>
   )
 }

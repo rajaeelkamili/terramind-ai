@@ -1,102 +1,107 @@
-import { CheckCircle2, ExternalLink, KeyRound, Search } from 'lucide-react'
+// Data sources — the catalogue as a register: every dataset (filterable), its full record beside it, its provenance
+// chain, then the connectors the platform can ingest from. Records are written by the pipelines at download time.
+import clsx from 'clsx'
+import { ExternalLink, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Async, EmptyState, OriginBadge, Panel, Mission } from '../../components/ui'
+import { Dossier, PageHead, ProvenanceTag, Sec, Seg } from '../../components/kit'
+import { Async, useMission } from '../../components/ui'
 import { useDatasets, useProvenance, useSources } from '../../hooks/useApi'
 import type { Dataset, ProvenanceGraph } from '../../types/api'
+import { useI18n } from '../../app/i18n'
+
+type OriginFilter = 'all' | 'observed' | 'derived' | 'model' | 'synthetic'
 
 export default function DataSources() {
+  const { lang } = useI18n()
+  const fr = lang === 'fr'
+  const mission = useMission('data')
   const datasets = useDatasets()
   const sources = useSources()
   const [params, setParams] = useSearchParams()
   const selId = params.get('dataset')
   const [qtext, setQ] = useState('')
-  const [origin, setOrigin] = useState('all')
+  const [origin, setOrigin] = useState<OriginFilter>('all')
   const list = useMemo(() => (datasets.data ?? []).filter((d) => (origin === 'all' || d.origin === origin) && `${d.id} ${d.name} ${d.source} ${d.domain}`.toLowerCase().includes(qtext.toLowerCase())), [datasets.data, qtext, origin])
   const sel = datasets.data?.find((d) => d.id === selId) ?? null
+  const sections = [{ id: 'catalogue', label: fr ? 'Catalogue' : 'Catalogue' }, { id: 'connectors', label: fr ? 'Connecteurs' : 'Connectors' }]
 
   return (
-    <div className="page">
-      <div className="hero">
-        <div>
-          <div className="eyebrow">Data catalog · provenance</div>
-          <h2>Every dataset, where it came from and what was done to it</h2>
-          <p>Records are written by the ingestion pipelines at download time: source URL, licence, acquisition and observation time, spatial resolution, CRS, quality checks, processing steps and parent datasets. Synthetic data is labelled as such and never mixed into real analyses.</p>
+    <Dossier sections={sections} head={<PageHead kicker={fr ? 'Catalogue · provenance' : 'Data catalogue · provenance'}
+      title={fr ? <>D’où vient <em>chaque chiffre</em></> : <>Where <em>every number</em> comes from</>}
+      lede={fr ? 'Les pipelines écrivent chaque fiche au moment du téléchargement : URL source, licence, dates d’acquisition et d’observation, résolution, SCR, contrôles qualité, étapes de traitement et jeux parents. Les données synthétiques sont marquées et jamais mélangées au réel.' : 'Pipelines write each record at download time: source URL, licence, acquisition and observation dates, resolution, CRS, quality checks, processing steps and parent datasets. Synthetic data is marked and never mixed with real data.'}
+      question={mission.question} />}>
+      <Sec id="catalogue" title={fr ? `${list.length} jeux de données` : `${list.length} datasets`}>
+        <div className="row wrap">
+          <label className="filter"><Search aria-hidden /><input type="search" placeholder={fr ? 'Filtrer…' : 'Filter…'} value={qtext} onChange={(e) => setQ(e.target.value)} aria-label={fr ? 'Filtrer les jeux de données' : 'Filter datasets'} /></label>
+          <Seg size="sm" label={fr ? 'Origine' : 'Origin'} value={origin} onChange={setOrigin} options={(['all', 'observed', 'derived', 'model', 'synthetic'] as const).map((o) => [o, o === 'all' ? (fr ? 'toutes' : 'all') : o] as const)} />
         </div>
-      </div>
-      <Mission k="data" />
-      <Panel title="Connectors" subtitle="Open-data services the platform can ingest from" style={{ marginBottom: 16 }}>
-        <Async q={sources} what="connectors" h={160}>{(ss) => (
-          <div className="grid cols-12">
+        <Async q={datasets} what={fr ? 'les jeux de données' : 'datasets'} h={300} empty={(d) => d.length === 0}>{() => (
+          <div className="register">
+            <div className="register-list" role="listbox" aria-label={fr ? 'Jeux de données' : 'Datasets'}>
+              {list.map((d) => (
+                <button key={d.id} role="option" aria-selected={d.id === selId} className={clsx(d.id === selId && 'on')} onClick={() => setParams({ dataset: d.id })}>
+                  <span className="rl-name">{d.name}<small className="mono">{d.id}</small></span>
+                  <ProvenanceTag type={d.origin} compact />
+                </button>
+              ))}
+              {list.length === 0 && <p className="faint" style={{ padding: '12px 0' }}>{fr ? 'Aucun jeu ne correspond.' : 'No dataset matches.'}</p>}
+            </div>
+            <div className="register-detail">
+              {sel ? <DatasetDetail d={sel} fr={fr} /> : <div className="state"><h4>{fr ? 'Choisissez un jeu de données' : 'Choose a dataset'}</h4><p>{fr ? 'Sa fiche complète et sa chaîne de provenance s’afficheront ici.' : 'Its full record and provenance chain appear here.'}</p></div>}
+            </div>
+          </div>
+        )}</Async>
+      </Sec>
+      <Sec id="connectors" title={fr ? 'Connecteurs' : 'Connectors'} note={fr ? 'Services de données ouvertes que la plateforme sait ingérer' : 'Open-data services the platform can ingest from'}>
+        <Async q={sources} what={fr ? 'les connecteurs' : 'connectors'} h={160}>{(ss) => (
+          <div className="ledger">
             {ss.map((s) => (
-              <div key={s.key} className="span-3 card-lite" style={{ padding: 12 }}>
-                <div className="row between"><strong style={{ fontSize: 13 }}>{s.name}</strong>
-                  {s.credentials_configured ? <span className="badge good"><CheckCircle2 />ready</span> : <span className="badge warning" title={`Set ${s.auth} in .env`}><KeyRound />needs key</span>}</div>
-                <div className="faint" style={{ fontSize: 11.5, margin: '4px 0' }}>{s.provider} · {s.license}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-2)' }}>{s.meta.description}</div>
-                <div className="faint" style={{ fontSize: 11, marginTop: 6 }}>{s.meta.spatial_resolution} · {s.meta.temporal_coverage}</div>
-                {s.meta.notes && <div className="faint" style={{ fontSize: 11, marginTop: 4 }}>{s.meta.notes}</div>}
-                {!s.credentials_configured && <div className="mono" style={{ fontSize: 10.5, marginTop: 6, color: 'var(--warning)' }}>env: {s.auth}</div>}
-                <a href={s.homepage} target="_blank" rel="noreferrer" style={{ fontSize: 11.5 }}>homepage <ExternalLink style={{ width: 11 }} /></a>
+              <div key={s.key} className="ledger-row">
+                <div>
+                  <h4>{s.name}</h4>
+                  <p>{s.meta.description}</p>
+                  {s.meta.notes && <p className="faint" style={{ marginTop: 4 }}>{s.meta.notes}</p>}
+                </div>
+                <div className="faint" style={{ fontSize: 12.5 }}>{s.provider} · {s.license}<br />{s.meta.spatial_resolution} · {s.meta.temporal_coverage}</div>
+                <div className="stack" style={{ gap: 6, justifyItems: 'end', textAlign: 'right' }}>
+                  {s.credentials_configured ? <span className="badge good">{fr ? 'prêt' : 'ready'}</span> : <span className="badge warning" title={`${s.auth}`}>{fr ? 'clé requise' : 'needs key'} · <span className="mono">{s.auth}</span></span>}
+                  <a href={s.homepage} target="_blank" rel="noreferrer" style={{ fontSize: 12.5 }}>{fr ? 'site' : 'homepage'} <ExternalLink style={{ width: 11, height: 11, display: 'inline' }} /></a>
+                </div>
               </div>
             ))}
           </div>
         )}</Async>
-      </Panel>
-      <div className="grid cols-12">
-        <Panel className="span-7" title={`Datasets (${list.length})`}
-          tools={<div className="row" style={{ gap: 8 }}>
-            <label className="search-inline"><Search style={{ width: 14 }} /><input placeholder="Filter…" value={qtext} onChange={(e) => setQ(e.target.value)} aria-label="Filter datasets" /></label>
-            <select value={origin} onChange={(e) => setOrigin(e.target.value)} aria-label="Origin">{['all', 'observed', 'derived', 'model', 'synthetic'].map((o) => <option key={o}>{o}</option>)}</select>
-          </div>}>
-          <Async q={datasets} what="datasets" h={300} empty={(d) => d.length === 0}>{() => (
-            <div className="table-wrap" style={{ maxHeight: 620 }}>
-              <table className="data">
-                <thead><tr><th>Dataset</th><th>Domain</th><th>Origin</th><th>Acquired</th><th>Status</th></tr></thead>
-                <tbody>{list.map((d) => (
-                  <tr key={d.id} className={d.id === selId ? 'selected' : ''} style={{ cursor: 'pointer' }} onClick={() => setParams({ dataset: d.id })}>
-                    <td><div>{d.name}</div><div className="faint mono" style={{ fontSize: 10.5 }}>{d.id}</div></td><td>{d.domain}</td><td><OriginBadge origin={d.origin} /></td>
-                    <td className="mono" style={{ fontSize: 11 }}>{d.acquired_at.slice(0, 16).replace('T', ' ')}</td><td>{d.status}</td>
-                  </tr>))}
-                </tbody>
-              </table>
-            </div>
-          )}</Async>
-        </Panel>
-        <div className="span-5">{sel ? <DatasetDetail d={sel} /> : <Panel><EmptyState title="Select a dataset">Its full metadata and provenance chain appear here.</EmptyState></Panel>}</div>
-      </div>
-    </div>
+      </Sec>
+    </Dossier>
   )
 }
 
-function DatasetDetail({ d }: { d: Dataset }) {
+function DatasetDetail({ d, fr }: { d: Dataset; fr: boolean }) {
   const prov = useProvenance(d.id)
   return (
-    <Panel title={d.name} subtitle={d.id} tools={<OriginBadge origin={d.origin} />}>
+    <article className="ds-card">
+      <header><h3>{d.name}</h3><ProvenanceTag type={d.origin} source={d.domain} date={d.acquired_at} /></header>
       <dl className="kv">
         <dt>Source</dt><dd>{d.source_url ? <a href={d.source_url} target="_blank" rel="noreferrer">{d.source}</a> : d.source}</dd>
-        <dt>Licence</dt><dd>{d.license}</dd>
-        <dt>Acquired</dt><dd>{d.acquired_at}</dd>
-        <dt>Observation window</dt><dd>{d.observation_start ?? '—'} → {d.observation_end ?? '—'}</dd>
-        <dt>Spatial resolution</dt><dd>{d.spatial_resolution}</dd>
+        <dt>{fr ? 'Licence' : 'Licence'}</dt><dd>{d.license}</dd>
+        <dt>{fr ? 'Acquis' : 'Acquired'}</dt><dd className="mono">{d.acquired_at.slice(0, 19).replace('T', ' ')}</dd>
+        <dt>{fr ? 'Fenêtre observée' : 'Observation window'}</dt><dd className="mono">{d.observation_start?.slice(0, 10) ?? '—'} → {d.observation_end?.slice(0, 10) ?? '—'}</dd>
+        <dt>{fr ? 'Résolution' : 'Resolution'}</dt><dd>{d.spatial_resolution}</dd>
         <dt>CRS</dt><dd>{d.crs}</dd>
         <dt>Format</dt><dd>{d.format}</dd>
-        <dt>BBox</dt><dd className="mono" style={{ fontSize: 11 }}>{d.bbox?.map((v) => v.toFixed(3)).join(', ') ?? '—'}</dd>
-        <dt>Files</dt><dd className="mono" style={{ fontSize: 11 }}>{d.files.slice(0, 6).join(', ')}{d.files.length > 6 ? ` +${d.files.length - 6}` : ''}</dd>
+        <dt>BBox</dt><dd className="mono">{d.bbox?.map((v) => v.toFixed(3)).join(', ') ?? '—'}</dd>
+        <dt>{fr ? 'Fichiers' : 'Files'}</dt><dd className="mono">{d.files.slice(0, 6).join(', ')}{d.files.length > 6 ? ` +${d.files.length - 6}` : ''}</dd>
       </dl>
-      {d.notes && <p className="faint" style={{ fontSize: 12 }}>{d.notes}</p>}
-      <div className="divider" />
-      <h4 style={{ margin: '0 0 6px', fontSize: 12.5 }}>Processing steps</h4>
-      {d.processing.length ? <ol style={{ paddingLeft: 18, margin: 0, fontSize: 12 }}>{d.processing.map((p, i) => <li key={i}><strong>{p.name}</strong> <span className="faint mono" style={{ fontSize: 10.5 }}>{JSON.stringify(p.params).slice(0, 140)}</span></li>)}</ol> : <div className="faint">Raw download, no processing.</div>}
-      {Object.keys(d.quality).length > 0 && <><div className="divider" /><h4 style={{ margin: '0 0 6px', fontSize: 12.5 }}>Quality</h4><pre className="mono" style={{ fontSize: 11, whiteSpace: 'pre-wrap', color: 'var(--text-2)', margin: 0 }}>{JSON.stringify(d.quality, null, 1).slice(0, 900)}</pre></>}
-      <div className="divider" />
-      <h4 style={{ margin: '0 0 6px', fontSize: 12.5 }}>Provenance chain</h4>
+      {d.notes && <p className="faint">{d.notes}</p>}
+      <h4>{fr ? 'Traitements' : 'Processing steps'}</h4>
+      {d.processing.length ? <ol className="proc">{d.processing.map((p, i) => <li key={i}><b>{p.name}</b> <span className="mono faint">{JSON.stringify(p.params).slice(0, 140)}</span></li>)}</ol> : <p className="faint">{fr ? 'Téléchargement brut, sans traitement.' : 'Raw download, no processing.'}</p>}
+      {Object.keys(d.quality).length > 0 && <><h4>{fr ? 'Qualité' : 'Quality'}</h4><pre className="mono qual">{JSON.stringify(d.quality, null, 1).slice(0, 900)}</pre></>}
+      <h4>{fr ? 'Chaîne de provenance' : 'Provenance chain'}</h4>
       <Async q={prov} what="provenance" h={120}>{(g) => <ProvenanceView g={g} focus={d.id} />}</Async>
-    </Panel>
+    </article>
   )
 }
-
-const KIND_COLOR: Record<string, string> = { source: 'var(--text-3)', dataset: 'var(--series-1)', model: 'var(--origin-model)', output: 'var(--accent)' }
 
 function ProvenanceView({ g, focus }: { g: ProvenanceGraph; focus: string }) {
   // Layered layout: depth = longest path from a source.
@@ -113,18 +118,17 @@ function ProvenanceView({ g, focus }: { g: ProvenanceGraph; focus: string }) {
   const cols: Record<number, typeof g.nodes> = {}
   g.nodes.forEach((n) => (cols[depth[n.id]] = [...(cols[depth[n.id]] ?? []), n]))
   return (
-    <div className="row" style={{ alignItems: 'stretch', gap: 10, overflowX: 'auto' }}>
+    <div className="pchain">
       {Object.keys(cols).sort((a, b) => +a - +b).map((c, i, arr) => (
-        <div key={c} className="row" style={{ gap: 10, alignItems: 'center' }}>
+        <div key={c} className="pchain-col">
           <div className="stack" style={{ gap: 6 }}>
             {cols[+c].map((n) => (
-              <div key={n.id} title={n.id} style={{ fontSize: 11, padding: '6px 8px', borderRadius: 3, border: `1px solid ${n.id === focus ? 'var(--accent)' : 'var(--line-2)'}`, borderLeft: `3px solid ${KIND_COLOR[n.kind]}`, maxWidth: 170, background: 'var(--surface-1)' }}>
-                <div className="faint" style={{ fontSize: 9.5, textTransform: 'uppercase', letterSpacing: '.05em' }}>{n.kind}{n.origin ? ` · ${n.origin}` : ''}</div>
-                {n.name}
+              <div key={n.id} title={n.id} className={clsx('pnode', `k-${n.kind}`, n.id === focus && 'focus')}>
+                <small>{n.kind}{n.origin ? ` · ${n.origin}` : ''}</small>{n.name}
               </div>
             ))}
           </div>
-          {i < arr.length - 1 && <span className="faint">→</span>}
+          {i < arr.length - 1 && <span className="faint" aria-hidden>→</span>}
         </div>
       ))}
     </div>

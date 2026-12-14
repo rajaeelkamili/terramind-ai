@@ -1,132 +1,79 @@
-/* TerraMind design tokens — "The Basalt Observatory".
+/* =====================================================================================================
+   TerraMind — « PISÉ » design tokens, pop edition.
+   Named after the rammed-earth walls of Moroccan kasbahs: horizontal strata of earth, lime plaster, light.
+   Lime-plaster paper, bitumen ink, one earth wash per hazard, a light map. This file (with src/theme/tokens.ts
+   and src/map/pise.json) is the only place that holds raw colour values. Ratios: src/theme/CONTRAST.md.
+   Rules: a hazard colour is used for that hazard only; indigo belongs to AI explanations only; no alert red,
+   no "OK" green — states are written in words with an icon.
+   ===================================================================================================== */
 
-   One material, one signal, four sensors.
-   · Material  — volcanic basalt (warm black, never navy) and mineral white. Surfaces are separated by hairlines,
-                 not by boxes or shadows.
-   · Signal    — acid chartreuse, used sparingly: where the instrument is pointing (active, selected, focus, now).
-                 It never encodes data and never means danger.
-   · Sensors   — each domain owns the colour of the spectral band it is observed in:
-                 flood  = SWIR / C-band water  → glacial cyan
-                 fire   = thermal infrared     → infrared orange
-                 drought = precipitation deficit → sulfur
-                 land   = red / NIR vegetation → iron oxide
-                 Domain colours are identity (mastheads, icons, single-series charts), not data encodings.
-   · Data      — diverging dry ↔ wet, heat and trend scales are tuned for the basalt map and mirrored in
-                 charts/scales.ts and backend/app/services/layers.py.
-   · Evidence  — observed (cyan), derived (sand), model estimate (lavender, deliberately unlike any warning colour),
-                 synthetic (amber, dashed).
-
-   Categorical series were validated on a dark surface (lightness band, chroma floor, CVD separation, contrast):
-     #2BB3A3 #E07A55 #7398E6 #BE9019 #C77BC0
-   Text contrast on --bg-0 (#0E0F0D): --text-1 15.9:1, --text-2 9.0:1, --text-3 5.4:1. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* ---- material */
-  --basalt: #0e0f0d;
-  --basalt-2: #141613;
-  --basalt-3: #1b1d19;
-  --basalt-4: #252822;
-  --mineral: #ece8df;
-  --mineral-2: #f6f3ec;
+  /* ---- ground: sunlit plaster, brighter than before */
+  --plaster: #fdf8f0;      /* page */
+  --plaster-hi: #fffdf9;   /* raised: inputs, floating sheets, panels over the map */
+  --sand: #f3ead9;         /* band, table head, hover */
+  --rule: #e6dccb;         /* hairlines */
+  --rule-2: #cfc2ab;       /* stronger rules, input borders */
 
-  /* ---- signal */
-  --signal: #c9f24a;
-  --signal-ink: #11140a;
-  --signal-soft: rgba(201, 242, 74, 0.12);
+  /* ---- ink */
+  --ink: #231d1a;
+  --ink-2: #4f4741;
+  --ink-3: #625850;
+  --ink-a08: rgba(35, 29, 26, 0.08);
+  --ink-a16: rgba(35, 29, 26, 0.16);
+  --ink-a28: rgba(35, 29, 26, 0.28);
+  --ink-a40: rgba(35, 29, 26, 0.4);
 
-  /* ---- surfaces */
-  --bg-0: var(--basalt);
-  --bg-1: #0b0c0a;
-  --surface-1: var(--basalt-2);
-  --surface-2: var(--basalt-3);
-  --surface-3: var(--basalt-4);
-  --line-1: rgba(236, 232, 223, 0.08);
-  --line-2: rgba(236, 232, 223, 0.16);
-  --line-strong: rgba(236, 232, 223, 0.42);
-  --grid: rgba(236, 232, 223, 0.06);
+  /* ---- hazards, pop pastels: text colour (AA on paper and on its pop), pop surface, vivid mark */
+  --flood: #1b5a74;   --flood-wash: #bfe6f5;   --flood-mark: #4fb3da;
+  --fire: #9c3519;    --fire-wash: #ffd0bc;    --fire-mark: #ff7a4f;
+  --drought: #6f4e00; --drought-wash: #ffe08a; --drought-mark: #f2b632;
+  --land: #356024;    --land-wash: #c9eeb9;    --land-mark: #67c24f;
+  --drought-a14: rgba(242, 182, 50, 0.16);
+  --drought-a24: rgba(242, 182, 50, 0.28);
+  --drought-a34: rgba(242, 182, 50, 0.4);
+  --flood-a14: rgba(79, 179, 218, 0.16);
 
-  /* ---- text */
-  --text-1: #ece8df;
-  --text-2: #b3b0a6;
-  --text-3: #8f8d84;
+  /* ---- AI explanations only */
+  --ai: #463ba8;
+  --ai-wash: #dfd9ff;
 
-  /* ---- interface accents (not data) */
-  --accent: var(--signal);
-  --accent-ink: var(--signal-ink);
-  --accent-soft: rgba(236, 232, 223, 0.05);
-  --highlight: var(--signal);
-  --link: #d9eb9a;
+  /* ---- command post (the night map page) */
+  --night: #0f141c; --night-2: #171e29; --night-3: #222b39; --night-rule: #2c3647; --night-ink: #ece6dc; --night-ink-2: #a9b0bd;
 
-  /* ---- data series: modality identity */
-  --series-1: #2bb3a3; /* satellite */
-  --series-2: #e07a55; /* meteorological */
-  --series-3: #7398e6; /* geospatial */
-  --series-4: #be9019; /* historical */
-  --series-5: #c77bc0;
+  /* ---- data scales (CSS ends; full ramps in theme/tokens.ts) */
+  --spi-1: #8b3a12; --spi-2: #e0863a; --spi-3: #ffd98a; --spi-4: #fdf8f0; --spi-5: #bfe6f5; --spi-6: #4fb3da; --spi-7: #1b5a74;
+  --fire-1: #ffe3b0; --fire-2: #ff8a5b; --fire-3: #9c3519;
+  --series-1: #1b5a74; --series-2: #9c3519; --series-3: #356024; --series-4: #7d6a9a; --series-5: #8a8174;
 
-  /* ---- risk / status — reserved, always paired with an icon or a label */
-  --critical: #e5484d;
-  --high: #f08a3b;
-  --moderate: #e3c24c;
-  --low: #78c08e;
-  --unknown: #7c7f78;
-  --good: #8fd0a2;
-  --warning: #f2a766;
-  --info: #8ccfd6;
+  /* descriptive classes — earth tones, never alarm colours */
+  --critical: #8f3520; --high: #a8442a; --moderate: #7e5b0c; --low: #6a6158; --unknown: #a89e90;
 
-  /* ---- evidence origin */
-  --origin-observed: #7fd0d8;
-  --origin-derived: #d9c79a;
-  --origin-model: #c3a6ec;
-  --origin-synthetic: #e8b85e;
+  /* ---- provenance grammar: plein / hachuré / pointillé */
+  --hatch: repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 4px);
+  --dots: radial-gradient(circle, currentColor 0.9px, transparent 1.1px) 0 0 / 4px 4px;
 
-  /* ---- scales (mirrors charts/scales.ts) */
-  --div-neg: #d8613c; /* dry / decline */
-  --div-mid: #7e8079;
-  --div-pos: #2fa4b5; /* wet */
-  --heat: #e2643a;
+  /* ---- type */
+  --serif: 'Bricolage Grotesque Variable', 'Schibsted Grotesk Variable', sans-serif;
+  --sans: 'Schibsted Grotesk Variable', 'Reem Kufi Variable', sans-serif;
+  --ar: 'Reem Kufi Variable', 'Schibsted Grotesk Variable', sans-serif;
+  --mono: 'Spline Sans Mono Variable', monospace;
 
-  /* ---- sensor identity per domain */
-  --dom-flood: #45c8d8;
-  --dom-fire: #ff6a3d;
-  --dom-drought: #e4b23c;
-  --dom-land: #c47a4e;
-  --dom-explore: var(--mineral);
-  --dom-science: #a7a59b;
-  --dom-platform: #a7a59b;
+  /* ---- space (4 px), shape, depth, motion */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
+  --r1: 3px; --r2: 5px;
+  --lift: 0 1px 0 var(--rule), 0 12px 30px -16px rgba(35, 29, 26, 0.4); /* the only shadow: things floating over the map */
+  --ease: cubic-bezier(0.22, 0.9, 0.24, 1);
+  --t-fast: 160ms; --t-med: 260ms; --t-slow: 520ms;
+  --bar-h: 60px;
 
-  /* ---- legacy names, mapped onto the new material so older rules stay coherent */
-  --parchment: var(--mineral);
-  --ivory: var(--mineral-2);
-  --obsidian: var(--basalt);
-  --forest: var(--signal);
-  --terracotta: var(--signal);
-  --ochre: var(--text-3);
-  --slate: #a7a59b;
-  --charcoal: var(--basalt-3);
-
-  /* ---- type: display (Space Grotesk), interface (IBM Plex Sans), measurement (IBM Plex Mono) */
-  --font-display: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
-  --font-ui: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-
-  /* ---- space (4-pt) & shape */
-  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 72px;
-  --r-1: 1px;
-  --r-2: 2px;
-  --r-3: 3px;
-  --shadow-1: none;
-  --shadow-2: 0 18px 48px rgba(0, 0, 0, 0.55);
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --sidebar-w: 232px;
-  --sidebar-w-collapsed: 64px;
-  --topbar-h: 60px;
-}
-
-/* Floating instrument panels on the map sit one step above the page material. */
-.on-dark, .map-overlay, .map-wrap, .page.full {
-  --surface-1: #151713;
-  --surface-2: #1d1f1b;
-  --surface-3: #282b25;
+  /* names read by the shared chart and map helpers */
+  --text-1: var(--ink); --text-2: var(--ink-2); --text-3: var(--ink-3);
+  --line-1: var(--rule); --line-2: var(--rule-2);
+  --surface-1: var(--plaster-hi); --surface-2: var(--sand);
+  --accent: var(--ink); --good: var(--ink-2); --warning: var(--drought);
+  --dom-flood: var(--flood); --dom-fire: var(--fire); --dom-drought: var(--drought); --dom-land: var(--land);
+  --font-mono: var(--mono); --font-ui: var(--sans); --font-display: var(--serif);
 }
