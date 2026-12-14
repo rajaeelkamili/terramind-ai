@@ -1,72 +1,54 @@
-# TerraMind visual identity — "The Basalt Observatory"
+# TerraMind visual identity — « PISÉ »
 
-TerraMind is an instrument for observing the Earth, so the interface is built like one: a dark mineral material, a
-map that comes first, hairlines instead of boxes, one signal colour for where the instrument is pointing, and one
-sensor colour per environmental domain. Tokens live in `frontend/src/styles/tokens.css`.
+**Strata of earth for strata of evidence.** Pisé is the rammed-earth wall of Moroccan kasbahs: layers of earth
+pressed one above the other, each visible in section. TerraMind reads the same way: observations at the bottom,
+indicators derived from them, model estimates on top, and every layer shows where it comes from.
+It replaces every earlier identity (Basalt Observatory, Atlas, Riso): none of their fonts, colours, layouts or map
+styles remain.
 
-## How the direction was chosen
+## Pop edition (current)
+The first PISÉ pass read as academic. The current edition keeps its rules (real data, provenance grammar, no fake
+alerts) and adds three moods:
+- **Expedition** — the home page opens on a full-screen satellite flight over Morocco (slow camera tour, FIRMS points
+  breathing) with one plain sentence computed from the API (« Tanger-Tétouan-Al Hoceïma a soif. »), then four
+  illustrated doors, one per hazard, each with one real figure.
+- **Command post** — the layer map is a night room: dark sheets, night survey map, a satellite feed of the latest
+  FIRMS detections (clicking one flies to it), clearly labelled as a snapshot, not a live stream.
+- **Pop** — bright pastels per hazard (sky, coral, butter, mint), Bricolage Grotesque headlines with a marker
+  highlight, sticker-like cards with a hard ink shadow, pill buttons, flat SVG landscapes (`components/kit/Scene.tsx`).
+All motion (camera tour, pulses, flames, waves) stops under `prefers-reduced-motion`.
 
-Three directions were compared before implementation:
-
-| Direction | Idea | Verdict |
-|---|---|---|
-| **Basalt Observatory** | Volcanic basalt + mineral white, acid-chartreuse signal, one spectral-band colour per domain | **Chosen.** Map-native (imagery and hillshade read best on dark), and the sensor-band idea ties every domain colour to how that domain is actually observed. |
-| Mineral Survey Sheet | Limestone white, ink black, cartographic red; a printed survey | Rejected: too close to the previous parchment identity and to the "beige editorial" template. |
-| False-Colour Composite | Infrared false-colour palette (vegetation in red) | Rejected: red-as-vegetation collides with red-as-danger; ambiguous for a risk product. |
+## Principles
+- **Lime plaster, bitumen ink, one earth pigment per hazard.** Paper #f2eee8, ink #2a2420. Flood = deep oued blue,
+  fire = burnt clay, drought = ochre, land = argan olive. AI explanations alone use indigo. There is no alert red and
+  no "OK" green: states are written in words, with an icon, so nothing looks like an official warning.
+- **The map is the page.** Risk pages are a *stage*: a sticky survey map on one half, numbered chapters on the other.
+  The active chapter drives the map (layer, raster, framing). Tool pages are a *dossier*: page head, sticky table
+  of contents, ruled numbered sections.
+- **Facts, not cards.** Numbers are set in a serif on hairline rows, each with its provenance line
+  (observed = solid, derived = hatched, model = dotted) and source/date. No rounded stat tiles, no gradients, no glass.
+- **Every page asks its question.** The "?" line under each title comes from `src/app/missions.ts`.
+- **Motion has a job.** Route fade, chapter-driven map transitions, series drawing. All of it stops under
+  `prefers-reduced-motion`.
 
 ## Type
+Bricolage Grotesque (optical size and width axes) for titles and figures · Schibsted Grotesk for interface text · Spline Sans Mono
+for data, coordinates and provenance · Reem Kufi for Arabic region names. All self-hosted via Fontsource.
 
-| Role | Face | Use |
-|---|---|---|
-| Display | Space Grotesk 400–600, tight tracking | statements, page titles, every headline figure |
-| Interface | IBM Plex Sans 400–600 | reading text, controls, tables |
-| Measurement | IBM Plex Mono 400–500 | coordinates, timestamps, units, dataset ids, index numbers |
+## Where things live
+| What | File |
+|---|---|
+| Colour, type, space, motion tokens (CSS) — the only stylesheet with raw colours | `frontend/src/styles/tokens.css` |
+| Same tokens for code (charts, MapLibre) | `frontend/src/theme/tokens.ts` |
+| Measured WCAG contrast | `frontend/src/theme/CONTRAST.md` |
+| Shell: top bar, hazard switch, search (Ctrl K), index sheet | `frontend/src/app/Shell.tsx`, `frontend/src/styles/base.css` |
+| Kit: Stage, Chapter, PageHead, Dossier, Sec, Fact, Block, Seg, AiNote, provenance | `frontend/src/components/kit/`, `frontend/src/styles/kit.css` |
+| Page-specific layouts | `frontend/src/styles/pages.css` |
+| Survey map style (plaster land, hillshade, masked neighbours) | `frontend/src/map/pise.json` |
+| Raster palettes served by the API (kept in step with `theme/tokens.ts`) | `backend/app/services/layers.py` (`PALETTES`) |
 
-Plex Sans and Plex Mono share one skeleton; Space Grotesk gives the figures and statements their character.
-Units keep their case (`nm`, `µm`): labels are written in capitals, never transformed, so `µm` can't turn into `MM`.
-
-## Colour — every colour has one job
-
-| Job | Values | Rule |
-|---|---|---|
-| Material | basalt `#0E0F0D` `#141613` `#1B1D19` `#252822`, mineral `#ECE8DF` | surfaces and text; never data |
-| Signal | chartreuse `#C9F24A` | active, selected, focus, "now". Never data, never danger |
-| Domain (sensor) | flood `#45C8D8` (SWIR / C-band water) · fire `#FF6A3D` (thermal IR) · drought `#E4B23C` (sulfur) · land `#C47A4E` (iron oxide) | mastheads, icons, single-series charts of that domain; not a data encoding |
-| Diverging dry ↔ wet | `#D8613C → #7E8079 → #2FA4B5` | SPI and anomalies; same stops in `charts/scales.ts` and `backend/app/services/layers.py` |
-| Heat | `#3A1A12 → #FFC89E` | percentiles |
-| NDVI trend | `#D06A3E → #7E8079 → #7DBF6A` | decline ↔ greening |
-| Risk classes | critical `#E5484D`, high `#F08A3B`, moderate `#E3C24C`, low `#78C08E`, unknown `#7C7F78` | always with a label |
-| Evidence origin | observed `#7FD0D8`, derived `#D9C79A`, model estimate `#C3A6EC`, synthetic `#E8B85E` (dashed) | a model estimate is lavender on purpose: it can never be mistaken for a warning |
-| Categorical series | `#2BB3A3 #E07A55 #7398E6 #BE9019 #C77BC0` | modality identity, fixed order; validated on dark (CVD, contrast) |
-
-Text contrast on basalt: 15.9 : 1 / 9.0 : 1 / 5.4 : 1.
-
-## Signature elements
-
-* **The observatory.** The first page opens on the instrument: a full-height map of Morocco with thematic lenses,
-  timeline and region triage, captioned by the one finding the data supports today ("Morocco, observed." + the
-  driest region from `/drought/summary`). Below 1100 px the caption moves above the map so it never covers land.
-* **Spotlight.** Every map dims land and sea outside Morocco's national outline (ADM1 rings dissolved by edge
-  cancellation) and draws the border as a light halo.
-* **Instrument frame.** Maps carry corner reticles, a true graticule with edge coordinates, a cursor read-out and a
-  chartreuse scanning line while tiles are acquired (`aria-busy`).
-* **Sensor-band signature.** Each hazard masthead shows a log-scaled spectrum (0.4–12 µm) with a notch at the bands
-  the module really uses: flood — green 560 nm + SWIR 1610 nm (Sentinel-2 MNDWI) and Sentinel-1 C-band;
-  fire — VIIRS I4 3.74 µm; land — red 665 nm + NIR 842 nm (NDVI); drought — precipitation, so no band.
-* **Evidence mastheads** (`components/DomainBackdrop.tsx`). Each module's masthead is drawn from its own data:
-  FIRMS detections at their true positions (fire), the national SPI-12 record as monthly stripes (drought), the
-  served observed-water raster (flood), mean NDVI per year as strata (land). If data is missing, nothing is drawn.
-* **Instrument index.** Navigation entries are numbered in mono, carry their domain's sensor colour, and the
-  current one is marked with a chartreuse rule.
-
-## Motion
-
-Purposeful only, and disabled under `prefers-reduced-motion`: rasters fade in when a layer is activated (650 ms);
-a hairline in the domain colour sweeps the top of each new view; the map scan line runs while data loads; the
-observation dot blinks slowly. No decorative loops.
-
-## Rules
-
-No decorative chart without served data; descriptive counts say what they count; every figure carries its origin
-mark; missing months stay empty; no rounded cards or shadows on the page; nothing empty on screen when a sensible
-default exists.
+## Responsive
+Stage: map left half ≥ 1200 px; map sticky on top at 46vh below 1200 px, 38vh below 720 px. Dossier TOC becomes a
+row of tabs below 1200 px. The layer map's two sheets become drawers below 900 px. The bar drops its labels
+progressively; below 760 px the hazard switch scrolls horizontally and the index button carries the rest.
+Checked at 1440, 1024 and 390 px with no horizontal overflow.

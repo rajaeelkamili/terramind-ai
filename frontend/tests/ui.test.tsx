@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Bars, LineChart } from '../src/charts/charts'
-import { Async, OriginBadge, fmt, prettyRegion } from '../src/components/ui'
+import { ProvenanceTag } from '../src/components/kit'
+import { Async, fmt, prettyRegion } from '../src/components/ui'
 import { ApiError } from '../src/services/api'
 
 describe('formatting', () => {
@@ -16,11 +17,16 @@ describe('formatting', () => {
   })
 })
 
-describe('OriginBadge', () => {
-  it.each(['observed', 'derived', 'model', 'synthetic'])('labels %s data explicitly', (o) => {
-    render(<OriginBadge origin={o} />)
-    expect(screen.getByText(new RegExp(o, 'i'))).toBeInTheDocument()
-  })
+describe('ProvenanceTag', () => {
+  const label = { observed: 'Observed', derived: 'Derived', model: 'Estimated', synthetic: 'Synthetic' } as const
+  for (const o of ['observed', 'derived', 'model', 'synthetic'] as const) {
+    it(`labels ${o} data explicitly, with its grammar mark`, () => {
+      const { container } = render(<ProvenanceTag type={o} source="NASA POWER" />)
+      expect(screen.getByText(label[o])).toBeInTheDocument()
+      expect(screen.getByText('NASA POWER')).toBeInTheDocument()
+      expect(container.querySelector(`.prov-mark.prov-${o}`)).not.toBeNull()
+    })
+  }
 })
 
 describe('Async states', () => {

@@ -1,0 +1,52 @@
+{
+  "version": 8,
+  "name": "pise",
+  "metadata": {
+    "pise:doc": "TerraMind PISÉ map style: a light printed survey map. Pale sea, plaster land drawn from the 12 ADM1 regions, warm hillshade at low opacity, ink boundaries, a fine graticule. Region labels are HTML markers (no glyph server). Overlay paints below are read by src/maps/GeoMap.tsx.",
+    "pise:overlay": {
+      "boundary": { "line-color": "#2A2420", "line-opacity": 0.32, "line-width": 0.7 },
+      "hover": { "line-color": "#2A2420", "line-opacity": 0.85, "line-width": 1.6 },
+      "selected": { "line-color": "#2A2420", "line-opacity": 1, "line-width": 2.4 },
+      "outlineFill": "rgba(42,36,32,0.015)",
+      "noValue": "rgba(0,0,0,0)",
+      "points": { "circle-color": "#A8442A", "circle-stroke-color": "#FAF8F4", "circle-stroke-width": 1 },
+      "patternInk": "rgba(42,36,32,0.42)",
+      "patternOpacity": 0.5,
+      "modelOpacity": 0.7,
+      "modelDash": [1.5, 3]
+    },
+    "pise:satellite": { "mask-opacity": 0.55, "graticule-opacity": 0.5 }
+  },
+  "sources": {
+    "basemap-relief": {
+      "type": "raster", "tileSize": 256, "maxzoom": 16,
+      "tiles": ["https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"],
+      "attribution": "Basemap & hillshade © <a href=\"https://www.esri.com\">Esri</a>, HERE, Garmin, USGS, NGA, © OpenStreetMap contributors, and the GIS user community"
+    },
+    "basemap-satellite": {
+      "type": "raster", "tileSize": 256, "maxzoom": 15,
+      "tiles": ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg"],
+      "attribution": "<a href=\"https://s2maps.eu\">Sentinel-2 cloudless 2016</a> by EOX IT Services GmbH (CC BY 4.0; contains modified Copernicus Sentinel data 2016)"
+    },
+    "relief": {
+      "type": "raster", "tileSize": 256, "maxzoom": 13,
+      "tiles": ["https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}"]
+    },
+    "land": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
+    "mask": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } },
+    "graticule": { "type": "geojson", "data": { "type": "FeatureCollection", "features": [] } }
+  },
+  "layers": [
+    { "id": "sea", "type": "background", "paint": { "background-color": "#C9D8DD" } },
+    { "id": "basemap-satellite", "type": "raster", "source": "basemap-satellite", "layout": { "visibility": "none" },
+      "paint": { "raster-opacity": 0.95, "raster-saturation": -0.25 } },
+    { "id": "basemap-relief", "type": "raster", "source": "basemap-relief",
+      "paint": { "raster-opacity": 0.3, "raster-saturation": -1, "raster-contrast": -0.1 } },
+    { "id": "land", "type": "fill", "source": "land", "paint": { "fill-color": "#F4F0E9", "fill-opacity": 0.9 } },
+    { "id": "relief", "type": "raster", "source": "relief",
+      "paint": { "raster-opacity": 0.26, "raster-contrast": 0.1, "raster-saturation": -0.6, "raster-hue-rotate": 25, "raster-brightness-min": 0.35 } },
+    { "id": "graticule", "type": "line", "source": "graticule", "paint": { "line-color": "#2A2420", "line-opacity": 0.09, "line-width": 0.6 } },
+    { "id": "mask", "type": "fill", "source": "mask", "paint": { "fill-color": "#E4DCCD", "fill-opacity": 0.72, "fill-antialias": false } },
+    { "id": "mask-edge", "type": "line", "source": "mask", "paint": { "line-color": "#2A2420", "line-opacity": 0.55, "line-width": 1.1 } }
+  ]
+}
