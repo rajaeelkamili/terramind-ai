@@ -8,12 +8,13 @@ import { Bars, LineChart } from '../../charts/charts'
 import { Async, Callout, OriginBadge, Panel, Stat, fmt, prettyRegion, Mission } from '../../components/ui'
 import { useDrought, useDroughtRegion, useForecast, useRegionsGeo } from '../../hooks/useApi'
 import { GeoMap, type GeoOverlay } from '../../maps/GeoMap'
+import { DomainBackdrop } from '../../components/DomainBackdrop'
 
 const DRY_WET = [
-  { from: -10, to: -2, color: 'rgba(158,61,43,0.16)', label: 'extremely dry' },
-  { from: -2, to: -1.5, color: 'rgba(158,61,43,0.10)' },
-  { from: -1.5, to: -1, color: 'rgba(158,61,43,0.05)' },
-  { from: 1, to: 10, color: 'rgba(31,107,98,0.07)' },
+  { from: -10, to: -2, color: 'rgba(216,97,60,0.18)', label: 'extremely dry' },
+  { from: -2, to: -1.5, color: 'rgba(216,97,60,0.11)' },
+  { from: -1.5, to: -1, color: 'rgba(216,97,60,0.06)' },
+  { from: 1, to: 10, color: 'rgba(47,164,181,0.09)' },
 ]
 
 export default function Drought() {
@@ -33,6 +34,7 @@ export default function Drought() {
   return (
     <div className="page">
       <div className="hero">
+        <DomainBackdrop domain="drought" />
         <div>
           <div className="eyebrow">Drought monitoring · meteorological indicators</div>
           <h2>Precipitation deficits and heat anomalies by region</h2>

@@ -1,11 +1,12 @@
-// The briefing — TerraMind's first page, composed like an atlas: an opening plate, the interactive atlas, one
+// The observatory — TerraMind's first page. The instrument comes first: a full-height map of Morocco with its
+// thematic lenses, timeline and region triage, captioned by the one finding the data supports today. Below it: one
 // signal per environmental domain (each with its own visual form), the temporal record and the provenance ledger.
 // Nothing is computed here that the API does not serve; descriptive counts over served values say what they count,
 // months without data stay empty, and every figure carries its origin.
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ArrowUpRight, Info, Layers, X } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../../app/i18n'
 import { LineChart } from '../../charts/charts'
@@ -18,7 +19,6 @@ import {
 import { GeoMap, MOROCCO_BOUNDS, type Basemap, type GeoOverlay, type RasterOverlay } from '../../maps/GeoMap'
 import { BASEMAP_LABEL } from '../../maps/basemaps'
 import { api } from '../../services/api'
-import { Engraving } from './Engraving'
 
 type Lens = 'drought' | 'fire' | 'flood' | 'land'
 type Indicator = 'spi3' | 'spi12' | 't_anom'
@@ -28,25 +28,25 @@ const LENS_ICON: Record<Lens, ReactNode> = { drought: <IcoDrought />, fire: <Ico
 
 const T = {
   en: {
-    kicker: 'Environmental intelligence briefing', title1: 'Understanding a', title2: 'changing planet.', lede: 'Multimodal environmental intelligence across Morocco.',
+    kicker: 'Observation', title1: 'Morocco,', title2: 'observed.', lede: 'Satellite, meteorological and geographic evidence for twelve regions, one lens at a time.', driest: 'Driest region',
     lenses: 'Thematic lens', drought: 'Drought', fire: 'Fire weather', flood: 'Flood', land: 'Land degradation',
     rank: 'Region triage', rankSub: { drought: 'Driest first · click a region for its dossier', fire: 'Most unusual fire weather first', flood: 'Case-study coverage', land: 'Case-study coverage' },
     open: 'Open module', month: 'Month', noData: 'no data',
     caseStudy: 'Single case study — no national flood model exists yet. The map frames the study area.',
     caseLand: 'Single case study — the Middle Drâa oases. The map frames the analysed area.',
-    s1: 'The atlas', s1sub: 'One thematic lens at a time, on real boundaries, relief and observations. Hover to inspect, click a region for its dossier.',
+    
     s2: 'Environmental signals', s2sub: 'The current headline of each domain, each drawn in the form that suits its evidence.',
     s3: 'Temporal intelligence', s3sub: 'The national precipitation record — how today compares with a quarter century.',
     s4: 'Provenance', s4sub: 'Where every figure on this page comes from, when it was collected and how complete it is.',
   },
   fr: {
-    kicker: 'Note de synthèse environnementale', title1: 'Comprendre une', title2: 'planète qui change.', lede: 'Renseignement environnemental multimodal sur l’ensemble du Maroc.',
+    kicker: 'Observation', title1: 'Le Maroc,', title2: 'observé.', lede: 'Preuves satellitaires, météorologiques et géographiques pour douze régions, une lentille à la fois.', driest: 'Région la plus sèche',
     lenses: 'Lentille thématique', drought: 'Sécheresse', fire: 'Météo du feu', flood: 'Inondation', land: 'Dégradation des terres',
     rank: 'Priorisation des régions', rankSub: { drought: 'La plus sèche d’abord · cliquez pour la fiche région', fire: 'Météo du feu la plus inhabituelle d’abord', flood: 'Couverture des études de cas', land: 'Couverture des études de cas' },
     open: 'Ouvrir le module', month: 'Mois', noData: 'aucune donnée',
     caseStudy: 'Étude de cas unique — aucun modèle inondation national n’existe encore. La carte cadre la zone d’étude.',
     caseLand: 'Étude de cas unique — les oasis du Moyen Drâa. La carte cadre la zone analysée.',
-    s1: 'L’atlas', s1sub: 'Une lentille thématique à la fois, sur les vraies limites, le relief et les observations. Survolez pour inspecter, cliquez une région pour sa fiche.',
+    
     s2: 'Signaux environnementaux', s2sub: 'Le constat actuel de chaque domaine, chacun dessiné sous la forme qui convient à ses preuves.',
     s3: 'Intelligence temporelle', s3sub: 'L’historique national des précipitations — la situation actuelle comparée à un quart de siècle.',
     s4: 'Provenance', s4sub: 'D’où vient chaque chiffre de cette page, quand il a été collecté et à quel point il est complet.',
@@ -56,16 +56,15 @@ const T = {
 const bbox2bounds = (b: number[]): [[number, number], [number, number]] => [[b[0], b[1]], [b[2], b[3]]]
 const FULL_KEY = 'full (+historical)'
 const DRY_WET = [
-  { from: -10, to: -2, color: 'rgba(158,61,43,0.14)' },
-  { from: -2, to: -1.5, color: 'rgba(158,61,43,0.09)' },
-  { from: -1.5, to: -1, color: 'rgba(158,61,43,0.045)' },
-  { from: 1, to: 10, color: 'rgba(31,107,98,0.07)' },
+  { from: -10, to: -2, color: 'rgba(216,97,60,0.16)' },
+  { from: -2, to: -1.5, color: 'rgba(216,97,60,0.10)' },
+  { from: -1.5, to: -1, color: 'rgba(216,97,60,0.05)' },
+  { from: 1, to: 10, color: 'rgba(47,164,181,0.09)' },
 ]
 
 export default function Overview() {
   const { lang } = useI18n()
   const t = T[lang] ?? T.en
-  const fr = lang === 'fr'
   const drought = useDrought()
   const fire = useFire()
   const geo = useRegionsGeo()
@@ -74,30 +73,51 @@ export default function Overview() {
   const spiMonth = drought.data && Object.values(drought.data.regions)[0]?.spi3.month?.slice(0, 7)
   const geoName = (id: string) => (geo.data?.features.find((f) => f.properties?.region_id === id)?.properties as any)?.name ?? prettyRegion(id)
 
-  return (
-    <div className="page brief">
-      {/* ---- opening plate */}
-      <header className="brief-open">
-        <div className="brief-copy">
-          <div className="eyebrow"><b>00</b> · {t.kicker} · {fire.data?.firms.acquired_at ? new Date(fire.data.firms.acquired_at).toISOString().slice(0, 10) : '—'}</div>
-          <h2 className="brief-title">{t.title1}<br /><em>{t.title2}</em></h2>
-          <p className="brief-lede">{t.lede}</p>
-          <OpeningFacts lang={lang} />
+  const narrow = useNarrow()
+  const masthead = (
+    <div className="obs-title">
+      <div className="eyebrow mono"><b>●</b> {t.kicker} · {fire.data?.firms.acquired_at ? new Date(fire.data.firms.acquired_at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '—'}</div>
+      <h2>{t.title1} <span>{t.title2}</span></h2>
+      <p>{t.lede}</p>
+      {driest && (
+        <div className="obs-finding mono">
+          <span>{t.driest} · SPI-3 · {spiMonth}</span>
+          <b>{fmt(driest[1].spi3.value, 2).replace('-', '−')}</b>
+          <em>{geoName(driest[0])}</em>
         </div>
-        <div className="brief-plate" aria-hidden={!geo.data}>
-          <Engraving geo={geo.data} highlight={driest?.[0]} width={470}
-            note={driest ? { title: `${fr ? 'Plus sèche' : 'Driest'} · SPI-3 · ${spiMonth}`, value: fmt(driest[1].spi3.value, 2).replace('-', '−'), sub: geoName(driest[0]) } : null} />
-          <div className="plate-caption mono">Pl. I — {fr ? 'Régions administratives (ADM1), geoBoundaries' : 'Administrative regions (ADM1), geoBoundaries'} · EPSG:4326</div>
-        </div>
-      </header>
-      <Mission k="overview" />
-
-      <Section n="01" title={t.s1} sub={t.s1sub}><Atlas lang={lang} /></Section>
-      <Section n="02" title={t.s2} sub={t.s2sub}><Signals lang={lang} /></Section>
-      <Section n="03" title={t.s3} sub={t.s3sub}><Temporal lang={lang} /></Section>
-      <Section n="04" title={t.s4} sub={t.s4sub}><Provenance lang={lang} /></Section>
+      )}
     </div>
   )
+
+  return (
+    <div className="page observatory">
+      <section className="obs-stage" aria-label={`${t.title1} ${t.title2}`}>
+        {narrow && masthead}
+        <Atlas lang={lang} narrow={narrow} masthead={narrow ? undefined : masthead} />
+      </section>
+
+      <div className="page-inner brief">
+        <OpeningFacts lang={lang} />
+        <Mission k="overview" />
+        <Section n="01" title={t.s2} sub={t.s2sub}><Signals lang={lang} /></Section>
+        <Section n="02" title={t.s3} sub={t.s3sub}><Temporal lang={lang} /></Section>
+        <Section n="03" title={t.s4} sub={t.s4sub}><Provenance lang={lang} /></Section>
+      </div>
+    </div>
+  )
+}
+
+/** Below 1100 px the caption leaves the map and sits above it, so it never covers the country. */
+function useNarrow() {
+  const q = '(max-width: 1100px)'
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
+  useEffect(() => {
+    const m = window.matchMedia(q)
+    const on = () => setNarrow(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return narrow
 }
 
 function Section({ n, title, sub, children }: { n: string; title: string; sub: string; children: ReactNode }) {
@@ -133,7 +153,7 @@ function OpeningFacts({ lang }: { lang: Lang }) {
 }
 
 /* ============================================================================ § 01 — the atlas */
-function Atlas({ lang }: { lang: Lang }) {
+function Atlas({ lang, masthead, narrow }: { lang: Lang; masthead?: ReactNode; narrow?: boolean }) {
   const t = T[lang] ?? T.en
   const fr = lang === 'fr'
   const fire = useFire()
@@ -222,8 +242,10 @@ function Atlas({ lang }: { lang: Lang }) {
     <div className={clsx('atlas on-dark', `lens-${lens}`)}>
       <div className="atlas-map">
         <GeoMap basemap={basemap} overlays={overlays} rasters={rasters} bounds={bounds} tooltip={tooltip} ticks="top"
-          padding={{ top: 90, bottom: 150, left: 40, right: 60 }}
+          padding={narrow ? { top: 80, bottom: 150, left: 24, right: 56 } : { top: 50, bottom: 160, left: Math.min(420, Math.round(window.innerWidth * 0.27) + 50), right: 50 }}
           onFeatureClick={(id, p) => id === 'regions' && setSelected(p.region_id)} />
+        <div className="obs-head">
+        {masthead}
         <div className="atlas-bar" role="toolbar" aria-label={t.lenses}>
           {(['drought', 'fire', 'flood', 'land'] as Lens[]).map((l) => (
             <button key={l} className={clsx('lens', `dom-${l}`)} aria-pressed={lens === l} aria-label={t[l]} title={t[l]}
@@ -235,6 +257,7 @@ function Atlas({ lang }: { lang: Lang }) {
           <div className="seg" role="group" aria-label="Basemap">
             {(['dark', 'satellite'] as Basemap[]).map((b) => <button key={b} aria-pressed={basemap === b} onClick={() => setBasemap(b)}>{BASEMAP_LABEL[b]}</button>)}
           </div>
+        </div>
         </div>
 
         <div className="atlas-strip">
@@ -271,7 +294,7 @@ function Atlas({ lang }: { lang: Lang }) {
               </div>
               <div className="stack" style={{ gap: 8, minWidth: 230 }}>
                 <Legend ramp={HEAT_RAMP} lo="p0" hi="p100" label={fr ? 'Percentile Hot-Dry-Windy dans l’historique' : 'Hot-Dry-Windy percentile in record'} />
-                <span className="row" style={{ gap: 6, fontSize: 11.5, color: 'var(--text-2)' }}><i className="swatch" style={{ background: '#ef8a5c', borderRadius: 99 }} />{fr ? 'détection FIRMS (taille ∝ puissance radiative)' : 'FIRMS detection (size ∝ radiative power)'}</span>
+                <span className="row" style={{ gap: 6, fontSize: 11.5, color: 'var(--text-2)' }}><i className="swatch" style={{ background: 'var(--dom-fire)', borderRadius: 99 }} />{fr ? 'détection FIRMS (taille ∝ puissance radiative)' : 'FIRMS detection (size ∝ radiative power)'}</span>
                 <span className="row" style={{ gap: 6 }}><OriginBadge origin="observed" /><span className="faint mono" style={{ fontSize: 10.5 }}>{fire.data.firms.acquired_at?.slice(0, 16).replace('T', ' ')} UTC</span></span>
               </div>
             </div>

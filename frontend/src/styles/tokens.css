@@ -1,135 +1,132 @@
-/* TerraMind design tokens — "The Living Earth Atlas".
-   A light editorial workspace (parchment, ivory) with deep forest / obsidian surfaces where contrast serves the
-   data: the navigation and every map. `.on-dark` re-scopes the same token names for those surfaces, so a
-   component never needs to know which one it sits on.
+/* TerraMind design tokens — "The Basalt Observatory".
 
-   Categorical series (data-modality identity, fixed order, never cycled) were run through the dataviz
-   validator — lightness band, chroma floor, CVD separation, normal-vision floor, contrast — all PASS:
-     light, on #FAF9F4: #008C7E #C4562F #3D62B5 #B68A00 #A04C9A
-     dark,  on #14231F: #2BB3A3 #E07A55 #7398E6 #BE9019 #C77BC0 */
+   One material, one signal, four sensors.
+   · Material  — volcanic basalt (warm black, never navy) and mineral white. Surfaces are separated by hairlines,
+                 not by boxes or shadows.
+   · Signal    — acid chartreuse, used sparingly: where the instrument is pointing (active, selected, focus, now).
+                 It never encodes data and never means danger.
+   · Sensors   — each domain owns the colour of the spectral band it is observed in:
+                 flood  = SWIR / C-band water  → glacial cyan
+                 fire   = thermal infrared     → infrared orange
+                 drought = precipitation deficit → sulfur
+                 land   = red / NIR vegetation → iron oxide
+                 Domain colours are identity (mastheads, icons, single-series charts), not data encodings.
+   · Data      — diverging dry ↔ wet, heat and trend scales are tuned for the basalt map and mirrored in
+                 charts/scales.ts and backend/app/services/layers.py.
+   · Evidence  — observed (cyan), derived (sand), model estimate (lavender, deliberately unlike any warning colour),
+                 synthetic (amber, dashed).
+
+   Categorical series were validated on a dark surface (lightness band, chroma floor, CVD separation, contrast):
+     #2BB3A3 #E07A55 #7398E6 #BE9019 #C77BC0
+   Text contrast on --bg-0 (#0E0F0D): --text-1 15.9:1, --text-2 9.0:1, --text-3 5.4:1. */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* ---- brand palette */
-  --parchment: #f2efe6;
-  --ivory: #faf9f4;
-  --forest: #173d35;
-  --obsidian: #14231f;
-  --terracotta: #c66b4e;
-  --teal: #438d83;
-  --ochre: #c99a52;
-  --sage: #a6b5a0;
-  --slate: #56645e;
-  --charcoal: #252c29;
+  /* ---- material */
+  --basalt: #0e0f0d;
+  --basalt-2: #141613;
+  --basalt-3: #1b1d19;
+  --basalt-4: #252822;
+  --mineral: #ece8df;
+  --mineral-2: #f6f3ec;
 
-  /* ---- surfaces (light editorial workspace) */
-  --bg-0: var(--parchment);
-  --bg-1: #ebe7dc;
-  --surface-1: var(--ivory);
-  --surface-2: #f5f3ec;
-  --surface-3: #e7e2d5;
-  --line-1: rgba(37, 44, 41, 0.1);
-  --line-2: rgba(37, 44, 41, 0.2);
-  --line-strong: rgba(37, 44, 41, 0.55);
-  --grid: rgba(37, 44, 41, 0.07);
+  /* ---- signal */
+  --signal: #c9f24a;
+  --signal-ink: #11140a;
+  --signal-soft: rgba(201, 242, 74, 0.12);
 
-  /* ---- text (WCAG contrast on parchment: 13.8 / 7.0 / 4.7 : 1; on ivory: 5.2 for --text-3) */
-  --text-1: #1d2421;
-  --text-2: #48534e;
-  --text-3: #626c66;
+  /* ---- surfaces */
+  --bg-0: var(--basalt);
+  --bg-1: #0b0c0a;
+  --surface-1: var(--basalt-2);
+  --surface-2: var(--basalt-3);
+  --surface-3: var(--basalt-4);
+  --line-1: rgba(236, 232, 223, 0.08);
+  --line-2: rgba(236, 232, 223, 0.16);
+  --line-strong: rgba(236, 232, 223, 0.42);
+  --grid: rgba(236, 232, 223, 0.06);
+
+  /* ---- text */
+  --text-1: #ece8df;
+  --text-2: #b3b0a6;
+  --text-3: #8f8d84;
 
   /* ---- interface accents (not data) */
-  --accent: var(--forest);
-  --accent-ink: var(--ivory);
-  --accent-soft: rgba(23, 61, 53, 0.08);
-  --highlight: var(--terracotta);
-  --link: #2c6a62;
+  --accent: var(--signal);
+  --accent-ink: var(--signal-ink);
+  --accent-soft: rgba(236, 232, 223, 0.05);
+  --highlight: var(--signal);
+  --link: #d9eb9a;
 
   /* ---- data series: modality identity */
-  --series-1: #008c7e; /* satellite */
-  --series-2: #c4562f; /* meteorological */
-  --series-3: #3d62b5; /* geospatial */
-  --series-4: #b68a00; /* historical */
-  --series-5: #a04c9a;
+  --series-1: #2bb3a3; /* satellite */
+  --series-2: #e07a55; /* meteorological */
+  --series-3: #7398e6; /* geospatial */
+  --series-4: #be9019; /* historical */
+  --series-5: #c77bc0;
 
   /* ---- risk / status — reserved, always paired with an icon or a label */
-  --critical: #b84b42;
-  --high: #d77b48;
-  --moderate: #d6ae55;
-  --low: #6c9b78;
-  --unknown: #8c928d;
-  --good: #467452; /* text-safe step of --low (5.0:1 on ivory) */
-  --warning: #a8611f; /* text-safe step of --high */
-  --info: #2c6a62;
+  --critical: #e5484d;
+  --high: #f08a3b;
+  --moderate: #e3c24c;
+  --low: #78c08e;
+  --unknown: #7c7f78;
+  --good: #8fd0a2;
+  --warning: #f2a766;
+  --info: #8ccfd6;
 
   /* ---- evidence origin */
-  --origin-observed: #2c6a62;
-  --origin-derived: #5b6a2c;
-  --origin-model: #874a83;
-  --origin-synthetic: #94650f;
+  --origin-observed: #7fd0d8;
+  --origin-derived: #d9c79a;
+  --origin-model: #c3a6ec;
+  --origin-synthetic: #e8b85e;
 
   /* ---- scales (mirrors charts/scales.ts) */
-  --div-neg: #9e3d2b; /* dry / decline */
-  --div-mid: #a9aaa2;
-  --div-pos: #1f6b62; /* wet */
-  --heat: #c66b4e;
+  --div-neg: #d8613c; /* dry / decline */
+  --div-mid: #7e8079;
+  --div-pos: #2fa4b5; /* wet */
+  --heat: #e2643a;
 
-  /* ---- domain character (accents, patterns — never data encodings) */
-  --dom-flood: #2f7a71;
-  --dom-fire: #b85a3d;
-  --dom-drought: #a97c2f;
-  --dom-land: #8a6142;
-  --dom-explore: var(--forest);
-  --dom-science: var(--slate);
-  --dom-platform: var(--slate);
+  /* ---- sensor identity per domain */
+  --dom-flood: #45c8d8;
+  --dom-fire: #ff6a3d;
+  --dom-drought: #e4b23c;
+  --dom-land: #c47a4e;
+  --dom-explore: var(--mineral);
+  --dom-science: #a7a59b;
+  --dom-platform: #a7a59b;
 
-  /* ---- type */
-  --font-ui: 'Manrope', 'Segoe UI', system-ui, sans-serif;
-  --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  /* ---- legacy names, mapped onto the new material so older rules stay coherent */
+  --parchment: var(--mineral);
+  --ivory: var(--mineral-2);
+  --obsidian: var(--basalt);
+  --forest: var(--signal);
+  --terracotta: var(--signal);
+  --ochre: var(--text-3);
+  --slate: #a7a59b;
+  --charcoal: var(--basalt-3);
+
+  /* ---- type: display (Space Grotesk), interface (IBM Plex Sans), measurement (IBM Plex Mono) */
+  --font-display: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --font-ui: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   /* ---- space (4-pt) & shape */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 72px;
-  --r-1: 2px;
-  --r-2: 4px;
-  --r-3: 6px;
-  --shadow-1: 0 1px 0 rgba(37, 44, 41, 0.04);
-  --shadow-2: 0 14px 38px rgba(20, 35, 31, 0.28);
+  --r-1: 1px;
+  --r-2: 2px;
+  --r-3: 3px;
+  --shadow-1: none;
+  --shadow-2: 0 18px 48px rgba(0, 0, 0, 0.55);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --sidebar-w: 236px;
+  --sidebar-w: 232px;
   --sidebar-w-collapsed: 64px;
-  --topbar-h: 64px;
+  --topbar-h: 60px;
 }
 
-/* Dark scope: navigation, maps and the panels that float on them. */
+/* Floating instrument panels on the map sit one step above the page material. */
 .on-dark, .map-overlay, .map-wrap, .page.full {
-  color-scheme: dark;
-  --bg-0: var(--obsidian);
-  --bg-1: #10201b;
-  --surface-1: #1a2b26;
-  --surface-2: #20332d;
-  --surface-3: #2a4038;
-  --line-1: rgba(242, 239, 230, 0.1);
-  --line-2: rgba(242, 239, 230, 0.2);
-  --line-strong: rgba(242, 239, 230, 0.6);
-  --grid: rgba(242, 239, 230, 0.07);
-  --text-1: #f2efe6;
-  --text-2: #bcc5bd;
-  --text-3: #919d95;
-  --accent: #8cc3b8;
-  --accent-ink: var(--obsidian);
-  --accent-soft: rgba(140, 195, 184, 0.12);
-  --link: #8cc3b8;
-  --series-1: #2bb3a3;
-  --series-2: #e07a55;
-  --series-3: #7398e6;
-  --series-4: #be9019;
-  --series-5: #c77bc0;
-  --good: #8fbf99;
-  --warning: #e39a6b;
-  --info: #8cc3b8;
-  --origin-observed: #8cc3b8;
-  --origin-derived: #c2cf8c;
-  --origin-model: #d6a3d1;
-  --origin-synthetic: #e0b45e;
+  --surface-1: #151713;
+  --surface-2: #1d1f1b;
+  --surface-3: #282b25;
 }

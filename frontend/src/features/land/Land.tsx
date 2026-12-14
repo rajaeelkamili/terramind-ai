@@ -3,6 +3,7 @@ import { Bars, LineChart } from '../../charts/charts'
 import { Async, Callout, EmptyState, OriginBadge, Panel, Stat, fmt, Mission } from '../../components/ui'
 import { useLand, useLayers } from '../../hooks/useApi'
 import { GeoMap, LegendScale } from '../../maps/GeoMap'
+import { DomainBackdrop } from '../../components/DomainBackdrop'
 
 export default function Land() {
   const land = useLand()
@@ -11,6 +12,7 @@ export default function Land() {
   return (
     <div className="page">
       <div className="hero">
+        <DomainBackdrop domain="land" />
         <div>
           <div className="eyebrow">Land degradation · vegetation trend analysis</div>
           <h2>Long-term vegetation change from Sentinel-2</h2>

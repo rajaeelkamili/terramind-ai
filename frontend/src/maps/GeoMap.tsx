@@ -81,6 +81,7 @@ export function GeoMap({
   const regionsGeo = useRegionsGeo()
   const map = useRef<MLMap | null>(null)
   const [ready, setReady] = useState(false)
+  const [acquiring, setAcquiring] = useState(true)
   const [cursor, setCursor] = useState<[number, number] | null>(null)
   const [grid, setGrid] = useState<{ lons: { v: number; x: number }[]; lats: { v: number; y: number }[] }>({ lons: [], lats: [] })
   const [hover, setHover] = useState<{ x: number; y: number; id: string; props: Record<string, any> } | null>(null)
@@ -92,13 +93,13 @@ export function GeoMap({
     if (!el.current) return
     const m = new maplibregl.Map({
       container: el.current,
-      style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#14231f' } }] },
+      style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#0b0c0a' } }] },
       bounds, fitBoundsOptions: { padding: fitPadding(el.current, padding) }, attributionControl: { compact: true }, interactive,
       maxZoom: 16, minZoom: 3,
     })
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top-right')
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
-    m.on('load', () => setReady(true))
+    m.on('load', () => { setReady(true); m.once('idle', () => setAcquiring(false)) })
     let raf = 0
     const ticks = () => {
       cancelAnimationFrame(raf)
@@ -162,7 +163,7 @@ export function GeoMap({
       }
     }
     m.addSource('graticule', { type: 'geojson', data: GRATICULE })
-    m.addLayer({ id: 'graticule', type: 'line', source: 'graticule', paint: { 'line-color': '#f2efe6', 'line-opacity': basemap === 'satellite' ? 0.25 : 0.16, 'line-width': 0.6, 'line-dasharray': [3, 3] } }, firstData())
+    m.addLayer({ id: 'graticule', type: 'line', source: 'graticule', paint: { 'line-color': '#ece8df', 'line-opacity': basemap === 'satellite' ? 0.25 : 0.16, 'line-width': 0.6, 'line-dasharray': [3, 3] } }, firstData())
     if (labels) {
       m.addSource('labels', { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16 })
       m.addLayer({ id: 'labels', type: 'raster', source: 'labels', paint: { 'raster-opacity': 0.75 } })
@@ -171,8 +172,8 @@ export function GeoMap({
     const mask = spotlight(regionsGeo.data)
     if (mask) {
       m.addSource('mask', { type: 'geojson', data: mask })
-      m.addLayer({ id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': '#0b1512', 'fill-opacity': basemap === 'satellite' ? 0.7 : 0.74, 'fill-antialias': false } })
-      m.addLayer({ id: 'mask-edge', type: 'line', source: 'mask', paint: { 'line-color': '#eadfc4', 'line-opacity': 0.85, 'line-width': 1.6, 'line-blur': 0.3 } })
+      m.addLayer({ id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': '#070806', 'fill-opacity': basemap === 'satellite' ? 0.7 : 0.74, 'fill-antialias': false } })
+      m.addLayer({ id: 'mask-edge', type: 'line', source: 'mask', paint: { 'line-color': '#ece8df', 'line-opacity': 0.8, 'line-width': 1.6, 'line-blur': 0.3 } })
     }
   }, [basemap, ready, labels, regionsGeo.data])
 
@@ -190,7 +191,8 @@ export function GeoMap({
       const before = m.getLayer('labels') ? 'labels' : undefined
       if (!m.getSource(id)) {
         m.addSource(id, { type: 'image', url: r.url, coordinates: [[w, n], [e, n], [e, s], [w, s]] })
-        m.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': r.opacity, 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } }, before)
+        m.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: REDUCED_MOTION ? 0 : 650, delay: 0 }, 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } }, before)
+        requestAnimationFrame(() => { if (m.getLayer(id)) m.setPaintProperty(id, 'raster-opacity', r.opacity) })
       } else {
         m.setPaintProperty(id, 'raster-opacity', r.opacity)
         m.moveLayer(id, before)
@@ -218,14 +220,14 @@ export function GeoMap({
       const idp = o.idProperty ?? 'region_id'
       if (o.kind === 'choropleth' || o.kind === 'outline') {
         if (!m.getLayer(`${id}-fill`))
-          m.addLayer({ id: `${id}-fill`, type: 'fill', source: id, paint: { 'fill-color': o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(242,239,230,0.02)', 'fill-opacity': o.opacity ?? 0.6 } }, m.getLayer('labels') ? 'labels' : undefined)
+          m.addLayer({ id: `${id}-fill`, type: 'fill', source: id, paint: { 'fill-color': o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(236,232,223,0.02)', 'fill-opacity': o.opacity ?? 0.6 } }, m.getLayer('labels') ? 'labels' : undefined)
         else {
-          m.setPaintProperty(`${id}-fill`, 'fill-color', o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(242,239,230,0.02)')
+          m.setPaintProperty(`${id}-fill`, 'fill-color', o.kind === 'choropleth' ? choroplethColor(o.property!, o.ramp) : 'rgba(236,232,223,0.02)')
           m.setPaintProperty(`${id}-fill`, 'fill-opacity', o.opacity ?? 0.6)
         }
-        if (!m.getLayer(`${id}-line`)) m.addLayer({ id: `${id}-line`, type: 'line', source: id, paint: { 'line-color': '#f2efe6', 'line-opacity': 0.42, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.6, 8, 1.2] } })
-        if (!m.getLayer(`${id}-hov`)) m.addLayer({ id: `${id}-hov`, type: 'line', source: id, metadata: { idp }, paint: { 'line-color': '#faf9f4', 'line-width': 1.6, 'line-opacity': 0.95 }, filter: ['==', ['get', idp], '__none__'] })
-        if (!m.getLayer(`${id}-sel`)) m.addLayer({ id: `${id}-sel`, type: 'line', source: id, paint: { 'line-color': '#e0896a', 'line-width': 2.6 }, filter: ['==', ['get', idp], ''] })
+        if (!m.getLayer(`${id}-line`)) m.addLayer({ id: `${id}-line`, type: 'line', source: id, paint: { 'line-color': '#ece8df', 'line-opacity': 0.38, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.6, 8, 1.2] } })
+        if (!m.getLayer(`${id}-hov`)) m.addLayer({ id: `${id}-hov`, type: 'line', source: id, metadata: { idp }, paint: { 'line-color': '#f6f3ec', 'line-width': 1.6, 'line-opacity': 0.95 }, filter: ['==', ['get', idp], '__none__'] })
+        if (!m.getLayer(`${id}-sel`)) m.addLayer({ id: `${id}-sel`, type: 'line', source: id, paint: { 'line-color': '#c9f24a', 'line-width': 2.4 }, filter: ['==', ['get', idp], ''] })
         m.setFilter(`${id}-sel`, ['==', ['get', idp], o.selectedId ?? ''])
       } else if (o.kind === 'points') {
         if (!m.getLayer(`${id}-pts`))
@@ -233,7 +235,7 @@ export function GeoMap({
             id: `${id}-pts`, type: 'circle', source: id,
             paint: {
               'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['+', 2.2, ['min', 3, ['/', ['coalesce', ['get', 'frp'], 0], 15]]], 9, ['+', 4, ['min', 6, ['/', ['coalesce', ['get', 'frp'], 0], 8]]]],
-              'circle-color': '#ef8a5c', 'circle-stroke-color': '#2b130b', 'circle-stroke-width': 0.8, 'circle-opacity': o.opacity ?? 0.95,
+              'circle-color': '#ff6a3d', 'circle-stroke-color': '#1a0a05', 'circle-stroke-width': 0.8, 'circle-opacity': o.opacity ?? 0.95,
             },
           })
         else m.setPaintProperty(`${id}-pts`, 'circle-opacity', o.opacity ?? 0.95)
@@ -251,7 +253,8 @@ export function GeoMap({
 
   return (
     <div className={className ?? 'map-root'}>
-      <div ref={el} style={{ position: 'absolute', inset: 0 }} aria-label="Interactive map" role="region" />
+      <div ref={el} style={{ position: 'absolute', inset: 0 }} aria-label="Interactive map" role="region" aria-busy={acquiring} />
+      {acquiring && <div className="map-scan" data-label="Acquiring tiles" aria-hidden />}
       {hover && tooltip && (() => { const c = tooltip(hover.id, hover.props); return c ? <div className="tooltip map-tip" style={{ left: hover.x, top: hover.y }}>{c}</div> : null })()}
       <div className="graticule-ticks" aria-hidden>
         {ticks !== 'none' && grid.lons.map((l) => <span key={'x' + l.v} className="gt gt-x" style={{ left: l.x }}>{dms(l.v, 'E', 'W')}</span>)}
@@ -284,6 +287,8 @@ export function LegendScale({ palette, vmin, vmax, units, discrete }: { palette:
 }
 
 const fmtN = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2))
+
+const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /** World polygon with Morocco's national outline as a hole: dims everything that is not the subject.
  * The outline is the ADM1 rings dissolved by edge cancellation — geoBoundaries regions share their border vertices

@@ -22,18 +22,18 @@ from data_engineering.geospatial.raster import GridSpec, colorize, reproject_to_
 from ..core.config import get_settings
 
 PALETTES = {  # same stops as frontend/src/charts/scales.ts ("Living Earth Atlas" identity)
-    "water": [(0, "#14231f"), (1, "#7cc4ba")],
-    "binary_water": [(0, "#000000"), (1, "#7cc4ba")],
-    "susceptibility": [(0, "#1a2b26"), (0.25, "#6c9b78"), (0.5, "#d6ae55"), (0.75, "#d77b48"), (1, "#b84b42")],  # risk classes low → critical
-    "elevation": [(0, "#14231f"), (0.35, "#3e5a48"), (0.65, "#a99069"), (1, "#f2efe6")],
-    "ndvi": [(0, "#8a6142"), (0.3, "#c9a77a"), (0.5, "#d7cf8f"), (0.75, "#7fa77a"), (1, "#2f6b4f")],
-    "mndwi": [(0, "#5a4532"), (0.45, "#a99069"), (0.5, "#e8e4d8"), (1, "#1f6b62")],
-    "precip": [(0, "#14231f"), (0.5, "#3f8579"), (1, "#bfe3da")],
-    "trend": [(0, "#9a4a2c"), (0.5, "#a9aaa2"), (1, "#2f6b4f")],  # diverging: decline (clay) – neutral – greening (forest)
-    "spi": [(0, "#9e3d2b"), (0.25, "#d0845e"), (0.5, "#a9aaa2"), (0.75, "#5fa197"), (1, "#1f6b62")],  # dry – normal – wet
-    "slope": [(0, "#14231f"), (1, "#c99a52")],
-    "hand": [(0, "#7cc4ba"), (0.3, "#3f8579"), (1, "#14231f")],
-    "frequency": [(0, "#14231f"), (1, "#7cc4ba")],
+    "water": [(0, "#0e0f0d"), (1, "#45c8d8")],
+    "binary_water": [(0, "#000000"), (1, "#45c8d8")],
+    "susceptibility": [(0, "#1b1d19"), (0.25, "#78c08e"), (0.5, "#e3c24c"), (0.75, "#f08a3b"), (1, "#e5484d")],  # risk classes low → critical
+    "elevation": [(0, "#0e0f0d"), (0.35, "#3c3f37"), (0.65, "#9a8c6e"), (1, "#ece8df")],
+    "ndvi": [(0, "#8c5a3a"), (0.3, "#c9a271"), (0.5, "#d8cf8a"), (0.75, "#86b86a"), (1, "#3e8f4e")],
+    "mndwi": [(0, "#6b4a32"), (0.45, "#a08b6a"), (0.5, "#d9d5ca"), (1, "#2fa4b5")],
+    "precip": [(0, "#0e0f0d"), (0.5, "#2fa4b5"), (1, "#c7eef0")],
+    "trend": [(0, "#d06a3e"), (0.5, "#7e8079"), (1, "#7dbf6a")],  # diverging: decline (iron clay) – neutral – greening
+    "spi": [(0, "#d8613c"), (0.25, "#e9a07a"), (0.5, "#7e8079"), (0.75, "#7cc7c9"), (1, "#2fa4b5")],  # dry – normal – wet
+    "slope": [(0, "#0e0f0d"), (1, "#e4b23c")],
+    "hand": [(0, "#45c8d8"), (0.3, "#2f7f8a"), (1, "#0e0f0d")],
+    "frequency": [(0, "#0e0f0d"), (1, "#45c8d8")],
 }
 
 

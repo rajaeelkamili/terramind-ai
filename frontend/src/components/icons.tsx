@@ -30,18 +30,21 @@ export const IcoLand = (p: P) => (
   <svg {...base(p)}><path d="M3 13.5c3-1 6 1 9 0s6-1 9 0" /><path d="M3 17c3-1 6 1 9 0s6-1 9 0" strokeDasharray="1.5 2.5" /><path d="M3 20.5c3-1 6 1 9 0s6-1 9 0" /><path d="M12 12.5V7M12 9c0-2 1.6-3.5 4-3.5 0 2.1-1.8 3.5-4 3.5ZM12 10.5c0-1.6-1.3-2.8-3.2-2.8 0 1.7 1.4 2.8 3.2 2.8Z" /></svg>
 )
 
-/** The TerraMind mark: nested terrain contours inside a coordinate frame, with a survey point.
- *  Reads as a summit, an eye and a map tile at once; works in one colour. */
+/** The TerraMind mark: an observation aperture. The Earth's limb inside a reticle frame, three swath lines of a
+ *  sensor pass across it, and the one observed pixel in signal chartreuse. Works in one colour. */
 export function TerraMark({ className, mono = false }: { className?: string; mono?: boolean }) {
-  const ink = mono ? 'currentColor' : '#F2EFE6'
+  const ink = mono ? 'currentColor' : '#ECE8DF'
   return (
     <svg className={className} viewBox="0 0 40 40" fill="none" aria-hidden>
-      <path d="M4 1.5v4M1.5 4h4M36 1.5v4M38.5 4h-4M4 38.5v-4M1.5 36h4M36 38.5v-4M38.5 36h-4" stroke={ink} strokeOpacity=".55" strokeWidth="1" />
-      <path d="M6.5 27.5C9 19 14 12.5 20.5 12.5S32 19.5 34 27.5" stroke={ink} strokeWidth="1.4" strokeLinecap="round" />
-      <path d="M11 27.5c1.8-5.6 5.2-9.6 9.5-9.6s7.6 4.2 9.2 9.6" stroke={ink} strokeOpacity=".8" strokeWidth="1.4" strokeLinecap="round" />
-      <path d="M15.5 27.5c1.1-3 2.8-4.9 5-4.9s3.8 2 4.8 4.9" stroke={mono ? 'currentColor' : '#C99A52'} strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M5 31.5h30" stroke={ink} strokeOpacity=".55" strokeWidth="1" />
-      <circle cx="20.5" cy="8" r="2.1" fill={mono ? 'currentColor' : '#C66B4E'} />
+      <path d="M2 7V2h5M33 2h5v5M38 33v5h-5M7 38H2v-5" stroke={ink} strokeOpacity=".5" strokeWidth="1" />
+      <circle cx="20" cy="20" r="12.5" stroke={ink} strokeWidth="1.4" />
+      <clipPath id="tm-limb"><circle cx="20" cy="20" r="12.5" /></clipPath>
+      <g clipPath="url(#tm-limb)" stroke={ink} strokeWidth="1.1">
+        <path d="M4 21.5h32" strokeOpacity=".85" />
+        <path d="M4 25.5h32" strokeOpacity=".55" />
+        <path d="M4 29.5h32" strokeOpacity=".3" />
+      </g>
+      <rect x="22.5" y="13.5" width="4" height="4" fill={mono ? 'currentColor' : '#C9F24A'} />
     </svg>
   )
 }
