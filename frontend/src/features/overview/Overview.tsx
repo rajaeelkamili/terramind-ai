@@ -138,7 +138,7 @@ export default function Overview() {
 
       <div className="cc-lensbar glass" role="toolbar" aria-label={t.lenses}>
         {(['drought', 'fire', 'flood', 'land'] as Lens[]).map((l) => (
-          <button key={l} className={clsx('lens', `dom-${l}`)} aria-pressed={lens === l} onClick={() => { setLens(l); if (l === 'flood' || l === 'land') { setSelected(null); setBasemap('satellite') } }}>
+          <button key={l} className={clsx('lens', `dom-${l}`)} aria-pressed={lens === l} aria-label={t[l]} title={t[l]} onClick={() => { setLens(l); if (l === 'flood' || l === 'land') { setSelected(null); setBasemap('satellite') } }}>
             {LENS_ICON[l]}<span>{t[l]}</span>
           </button>
         ))}

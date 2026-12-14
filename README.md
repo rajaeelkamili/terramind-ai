@@ -45,17 +45,18 @@ SQLite and in-process jobs are used automatically when no database URL is config
 
 **Tests**: `ruff check . && pytest` and `cd frontend && npm run lint && npx tsc -b && npx vitest run && npm run build`.
 
-## Build status (13 December 2026)
+## Build status (14 December 2026)
 
 | Check | Result |
 |---|---|
 | Python lint (ruff) | passes |
-| Python tests (data, AI, API, security) | 59 passed |
-| Frontend type-check, lint, unit tests, production build | pass (14 tests; lint has 2 warnings, 0 errors) |
+| Python tests (data, AI, API, security) | 63 passed |
+| Frontend type-check, lint, unit tests, production build | pass (14 tests; lint 0 errors, 8 fast-refresh / hook warnings) |
 | Alembic upgrade / downgrade on SQLite; API smoke test | pass |
 | `docker compose config` with `.env.example` | valid |
-| `docker compose up --build` — all 8 services healthy (PostGIS, Redis, API, worker, web, MLflow, Prometheus, Grafana) | pass — migrations applied on PostGIS 3.4, 12 region geometries stored, Prometheus scraping API + worker, Grafana dashboard provisioned |
-| CI workflow on GitHub | **not run** — no remote repository configured |
+| `docker compose up --build` — all 8 services healthy (PostGIS, Redis, API, worker, web, MLflow, Prometheus, Grafana) | pass — migrations applied on PostGIS 3.4, 12 region geometries stored, Prometheus scraping API + worker, Grafana dashboard provisioned, experiment runs mirrored to MLflow |
+| Technical audit — 41 API routes (94 checks), worker jobs, database, models, pages | pass after 10 fixes — see [docs/audit](docs/audit/README.md) |
+| CI workflow on GitHub (private repository) | pass — 6 jobs; SonarQube job skipped (no server configured) |
 | Terraform (AWS) `fmt` + `validate` | pass — **never applied** (no AWS account used) |
 | Kubernetes overlays rendered + kubeconform strict schema check | pass (local 22/22, aws 21/21) — not deployed to a cluster |
 | Jenkins pipeline | written, not run — no Jenkins server |
@@ -68,7 +69,8 @@ no advanced fusion strategy beat early fusion. See [docs/scientific_methodology]
 
 * [Architecture](docs/architecture/README.md) · [Datasets & sources](docs/datasets/README.md) ·
   [Scientific methodology & results](docs/scientific_methodology/README.md) · [API](docs/api/README.md) ·
-  [DevOps](docs/devops/README.md) · [User guide](docs/user_guide/README.md)
+  [DevOps](docs/devops/README.md) · [User guide](docs/user_guide/README.md) ·
+  [Technical audit](docs/audit/README.md)
 
 ## Repository layout
 

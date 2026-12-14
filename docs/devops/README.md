@@ -15,7 +15,7 @@ docker compose ps           # all services should become "healthy"
 | worker | — (metrics on :9101 inside the network) | consumes the job queue |
 | postgres (PostGIS 16-3.4) | internal | volume `pgdata` |
 | redis | internal | shared rate-limit store |
-| mlflow | http://localhost:5000 | experiment runs are mirrored here |
+| mlflow | http://localhost:5000 | experiment runs are mirrored here (back-fill: `docker compose exec worker python -m ai_engine.common.tracking sync-mlflow`) |
 | prometheus | http://localhost:9090 | scrapes API + worker; platform alerts in `alerts.yml` |
 | grafana | http://localhost:3000 | dashboard "TerraMind AI — Platform health" is provisioned |
 

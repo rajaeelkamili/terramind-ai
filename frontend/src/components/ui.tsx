@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { MISSIONS, type MissionKey } from '../app/missions'
 import { useI18n } from '../app/i18n'
 import { ApiError } from '../services/api'
+import { regionName } from '../services/queryClient'
 import type { Origin } from '../types/api'
 
 const ORIGIN_META: Record<Origin, { label: string; icon: ReactNode; title: string }> = {
@@ -159,7 +160,7 @@ export function fmt(v: number | null | undefined, digits = 3, unit = '') {
 }
 
 export function prettyRegion(id: string) {
-  return id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
+  return regionName(id)
 }
 
 export function DataNote({ children }: { children: ReactNode }) {

@@ -28,12 +28,12 @@ def generate() -> dict:
         for rid, v in ranked[:3]:
             r = d["regions"][rid]
             if v <= -1.0:
-                out.append(_ins("indicator", "drought", f"Precipitation deficit — {rid}", f"SPI-3 for the 3 months ending {r['spi3']['month'][:7]} is {v:+.2f} ({r['spi3']['class']}).",
+                out.append(_ins("indicator", "drought", f"Precipitation deficit — {analytics.region_name(rid)}", f"SPI-3 for the 3 months ending {r['spi3']['month'][:7]} is {v:+.2f} ({r['spi3']['class']}).",
                                 {"spi3": v, "spi12": r["spi12"]["value"], "month": r["spi3"]["month"]}, d["source_datasets"],
                                 "Regional mean of reanalysis points; not station data.", "warning" if v > -1.5 else "critical", rid))
         wet = [t for t in ranked if t[1] >= 1.0]
         for rid, v in wet[:2]:
-            out.append(_ins("indicator", "drought", f"Wetter than normal — {rid}", f"SPI-3 is {v:+.2f} ({d['regions'][rid]['spi3']['class']}).", {"spi3": v}, d["source_datasets"], region=rid))
+            out.append(_ins("indicator", "drought", f"Wetter than normal — {analytics.region_name(rid)}", f"SPI-3 is {v:+.2f} ({d['regions'][rid]['spi3']['class']}).", {"spi3": v}, d["source_datasets"], region=rid))
     except NotAvailable:
         unavailable.append("drought indicators")
     # fire
@@ -49,7 +49,7 @@ def generate() -> dict:
         hot = sorted(((rid, r["hdw_percentile_in_record"]) for rid, r in f["regions"].items()), key=lambda t: -t[1])[:2]
         for rid, p in hot:
             if p >= 80:
-                out.append(_ins("indicator", "fire", f"Elevated fire-weather — {rid}", f"7-day mean Hot-Dry-Windy proxy is at the {p:.0f}th percentile of the ingested record.",
+                out.append(_ins("indicator", "fire", f"Elevated fire-weather — {analytics.region_name(rid)}", f"7-day mean Hot-Dry-Windy proxy is at the {p:.0f}th percentile of the ingested record.",
                                 {"hdw_last7_mean": f["regions"][rid]["hdw_last7_mean"], "percentile": p}, ["shared.climate.daily"],
                                 "Short (~13-month) reference record; weather conditions only, not a fire prediction.", "warning", rid))
     except NotAvailable:
@@ -135,6 +135,6 @@ def build_report(scope: str, scope_id: str) -> dict:
             {"heading": "Methods", "type": "context", "items": {"drought": d["method"], "fire": f["method"]}},
             {"heading": "Limitations", "type": "limitations", "items": d["limitations"] + f["limitations"]},
         ]
-        return {"title": f"Regional environmental report — {scope_id}", "generated_at": now, "scope": scope, "scope_id": scope_id, "origin": "derived",
+        return {"title": f"Regional environmental report — {analytics.region_name(scope_id)}", "generated_at": now, "scope": scope, "scope_id": scope_id, "origin": "derived",
                 "source_datasets": d["source_datasets"] + f["source_datasets"], "sections": sections}
     raise ValueError("scope must be 'region' or 'flood_area'")

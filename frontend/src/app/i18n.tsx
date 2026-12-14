@@ -9,14 +9,14 @@ const dict: Record<Lang, Record<string, string>> = {
     land: 'Land Degradation', satellite: 'Satellite Explorer', temporal: 'Temporal Analysis', insights: 'AI Insights', data: 'Data Sources',
     models: 'Model Laboratory', reports: 'Reports', monitoring: 'System Monitoring', settings: 'Settings',
     g_intel: 'Intelligence', g_explore: 'Exploration', g_science: 'Science & Data', g_platform: 'Platform',
-    search: 'Search regions, layers, datasets…', collapse: 'Collapse', real: 'Real-data mode', demo: 'Demo mode (synthetic)',
+    search: 'Search regions, layers, datasets…', collapse: 'Collapse', real: 'Real-data mode', demo: 'Demo mode (synthetic)', notfound: 'Page not found',
   },
   fr: {
     overview: "Vue d'ensemble", riskmap: 'Carte globale des risques', flood: 'Inondations', fire: 'Feux', drought: 'Sécheresse',
     land: 'Dégradation des terres', satellite: 'Explorateur satellite', temporal: 'Analyse temporelle', insights: 'Analyses IA', data: 'Sources de données',
     models: 'Laboratoire de modèles', reports: 'Rapports', monitoring: 'Supervision système', settings: 'Paramètres',
     g_intel: 'Renseignement', g_explore: 'Exploration', g_science: 'Science & données', g_platform: 'Plateforme',
-    search: 'Rechercher régions, couches, jeux de données…', collapse: 'Réduire', real: 'Mode données réelles', demo: 'Mode démo (synthétique)',
+    search: 'Rechercher régions, couches, jeux de données…', collapse: 'Réduire', real: 'Mode données réelles', demo: 'Mode démo (synthétique)', notfound: 'Page introuvable',
   },
 }
 

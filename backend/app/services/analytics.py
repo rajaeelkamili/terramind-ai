@@ -143,6 +143,24 @@ def regions_geojson() -> dict:
     return _json(get_settings().data_dir / "regions" / "morocco_adm1.geojson")
 
 
+@lru_cache(maxsize=2)
+def _region_names(mtime: float) -> dict[str, str]:
+    out = {}
+    for f in regions_geojson()["features"]:
+        p = f.get("properties") or {}
+        if p.get("region_id"):
+            out[p["region_id"]] = p.get("name") or p.get("shapeName") or p["region_id"]
+    return out
+
+
+def region_name(region_id: str) -> str:
+    """Official ADM1 name (accents included) for a region slug; falls back to the slug."""
+    path = get_settings().data_dir / "regions" / "morocco_adm1.geojson"
+    if not path.exists():
+        return region_id
+    return _region_names(path.stat().st_mtime).get(region_id, region_id)
+
+
 def land(area: str | None = None) -> list[dict] | dict:
     root = get_settings().artifacts_dir / "land_degradation"
     if area:

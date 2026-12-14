@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import platform
+import re
 import subprocess
 import uuid
 from datetime import UTC, datetime
@@ -71,24 +72,67 @@ class Run:
         return p
 
     def _mirror_mlflow(self) -> None:
-        uri = os.environ.get("MLFLOW_TRACKING_URI")
-        if not uri:
-            return
-        try:
-            import mlflow  # type: ignore
-        except ImportError:
-            return
-        try:
-            mlflow.set_tracking_uri(uri)
-            mlflow.set_experiment(self.record["experiment"])
-            with mlflow.start_run(run_name=self.record["name"]):
-                mlflow.log_params({k: str(v)[:250] for k, v in self.record["params"].items()})
-                for key, m in self.record["metrics"].items():
-                    for mk, mv in (m or {}).items():
-                        if isinstance(mv, int | float) and mv is not None:
-                            mlflow.log_metric(f"{key}.{mk}"[:250].replace("+", "_"), float(mv))
-        except Exception as exc:  # tracking must never break a training run
-            log.warning("MLflow mirroring failed: %s", exc)
+        mirror_to_mlflow(self.record)
+
+
+def _metric_key(key: str) -> str:
+    """MLflow keys allow letters, digits, ``_ - . /`` only: clean each path segment, e.g. "full (+historical)" → "full_historical"."""
+    return "/".join(re.sub(r"[^\w.-]+", "_", seg).strip("_") for seg in key.split("/"))[:250]
+
+
+def _flatten_metrics(prefix: str, value: Any, out: dict[str, float], depth: int = 0) -> None:
+    """Numeric leaves of nested metric dicts → ``a.b.c`` keys (MLflow only stores scalars)."""
+    if isinstance(value, bool):
+        return
+    if isinstance(value, int | float):
+        if value == value:  # drop NaN
+            out[_metric_key(prefix)] = float(value)
+    elif isinstance(value, dict) and depth < 4:
+        for k, v in value.items():
+            _flatten_metrics(f"{prefix}.{k}" if prefix else str(k), v, out, depth + 1)
+
+
+def mirror_to_mlflow(record: dict[str, Any]) -> str:
+    """Copy one run record to the MLflow server named by ``MLFLOW_TRACKING_URI``.
+
+    Idempotent: a run already mirrored (tag ``terramind_run_id``) is skipped. Returns
+    "mirrored", "exists", "disabled" or "failed". Never raises: tracking must not break a training run.
+    """
+    uri = os.environ.get("MLFLOW_TRACKING_URI")
+    if not uri:
+        return "disabled"
+    try:
+        import mlflow  # type: ignore
+    except ImportError:
+        return "disabled"
+    try:
+        mlflow.set_tracking_uri(uri)
+        exp = mlflow.set_experiment(record["experiment"])
+        found = mlflow.search_runs([exp.experiment_id], filter_string=f"tags.terramind_run_id = '{record['run_id']}'", max_results=1)
+        if len(found):
+            return "exists"
+        metrics: dict[str, float] = {}
+        _flatten_metrics("", record.get("metrics", {}), metrics)
+        with mlflow.start_run(run_name=record.get("name")):
+            mlflow.set_tags({"terramind_run_id": record["run_id"], "status": record.get("status", ""),
+                             **{f"tm.{k}": str(v)[:250] for k, v in (record.get("tags") or {}).items()}})
+            mlflow.log_params({k: str(v)[:250] for k, v in (record.get("params") or {}).items()})
+            items = list(metrics.items())
+            for i in range(0, len(items), 500):  # MLflow batch limit
+                mlflow.log_metrics(dict(items[i:i + 500]))
+        return "mirrored"
+    except Exception as exc:
+        log.warning("MLflow mirroring failed: %s", exc)
+        return "failed"
+
+
+def sync_mlflow() -> dict[str, int]:
+    """Mirror every stored run record to MLflow (back-fills runs made while the server was unreachable)."""
+    counts: dict[str, int] = {}
+    for r in list_runs():
+        st = mirror_to_mlflow(r)
+        counts[st] = counts.get(st, 0) + 1
+    return counts
 
 
 def list_runs(experiment: str | None = None) -> list[dict[str, Any]]:
@@ -97,3 +141,14 @@ def list_runs(experiment: str | None = None) -> list[dict[str, Any]]:
         return []
     runs = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(d.glob("*.json"))]
     return [r for r in runs if experiment is None or r.get("experiment") == experiment]
+
+
+if __name__ == "__main__":  # python -m ai_engine.common.tracking sync-mlflow
+    import sys
+
+    if sys.argv[1:] == ["sync-mlflow"]:
+        logging.basicConfig(level=logging.INFO)
+        print(json.dumps(sync_mlflow()))
+    else:
+        print("usage: python -m ai_engine.common.tracking sync-mlflow")
+        sys.exit(2)

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Crosshair, Eye, EyeOff, Layers, MapPin, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { OriginBadge, fmt, prettyRegion } from '../../components/ui'
 import { useFirms, useLayers, useRegionsGeo } from '../../hooks/useApi'
 import { GeoMap, LegendScale, type Basemap, type GeoOverlay, type RasterOverlay } from '../../maps/GeoMap'
@@ -94,7 +94,7 @@ export default function RiskMap() {
       <GeoMap basemap={basemap} rasters={rasters} overlays={overlays} onClick={onMapClick} bounds={focus ? [[focus[0], focus[1]], [focus[2], focus[3]]] : undefined} />
 
       {/* Layer control */}
-      <div className="map-overlay" style={{ left: 14, top: 14, width: 330, maxHeight: 'calc(100% - 28px)', overflow: 'auto' }}>
+      <div className="map-overlay rm-layers" style={{ left: 14, top: 14, width: 330, maxHeight: 'calc(100% - 28px)', overflow: 'auto' }}>
         <div className="panel-head" style={{ paddingBottom: 6 }}>
           <Layers style={{ width: 16, color: 'var(--accent)' }} />
           <div><h3>Layers</h3><p>Only layers backed by ingested data are listed.</p></div>
@@ -149,7 +149,7 @@ export default function RiskMap() {
 
       {/* Time selector for regional indicators */}
       {active['drought.spi3'] && (
-        <div className="map-overlay" style={{ left: 360, right: 380, bottom: 16, padding: '10px 14px' }}>
+        <div className="map-overlay rm-time" style={{ left: 360, right: 380, bottom: 16, padding: '10px 14px' }}>
           <div className="row between" style={{ marginBottom: 6 }}>
             <div className="row">
               <div className="seg">{(['spi3', 'spi12', 't_anom'] as const).map((k) => <button key={k} aria-pressed={indicator === k} onClick={() => setIndicator(k)}>{k === 't_anom' ? 'Temp. anomaly' : k.toUpperCase()}</button>)}</div>
@@ -164,7 +164,7 @@ export default function RiskMap() {
       )}
 
       {/* Legend + inspection */}
-      <div className="map-overlay" style={{ right: 60, top: 14, width: 300, maxHeight: 'calc(100% - 28px)', overflow: 'auto' }}>
+      <div className="map-overlay rm-legend" style={{ right: 60, top: 14, width: 300, maxHeight: 'calc(100% - 28px)', overflow: 'auto' }}>
         <div className="panel-head" style={{ paddingBottom: 4 }}><h3>Legend</h3></div>
         <div style={{ padding: '0 14px 12px' }} className="stack">
           {activeLegend.length === 0 && <div className="faint" style={{ fontSize: 12 }}>Activate a raster or indicator layer.</div>}
@@ -190,7 +190,7 @@ export default function RiskMap() {
                   <Fragment key={v.layer.id}><dt title={v.layer.title}>{v.layer.title.slice(0, 30)}</dt><dd>{v.value === null ? 'no data' : `${fmt(v.value, 3)} ${v.layer.units}`}</dd></Fragment>
                 ))}
               </dl>
-              {selected && <div className="faint" style={{ marginTop: 8 }}>Polygon: {prettyRegion(selected)} — see <a href={`/temporal?region=${selected}`}>temporal analysis</a>.</div>}
+              {selected && <div className="faint" style={{ marginTop: 8 }}>Polygon: {prettyRegion(selected)} — see <Link to={`/temporal?region=${selected}`}>temporal analysis</Link>.</div>}
             </>
           )}
         </div>
