@@ -259,6 +259,7 @@
 @media (max-width: 720px) {
   .hero { height: auto; min-height: 0; background: var(--plaster); }
   .hero-map { position: relative; height: 46svh; }
+  .hero-map .maplibregl-ctrl-bottom-right { bottom: 40px; } /* the card overlaps the map's foot: keep the credits readable */
   .hero-copy { position: relative; left: auto; bottom: auto; margin: -36px 12px 0; width: auto; padding: 22px 20px 20px; box-shadow: 5px 5px 0 var(--ink); }
   .doors { grid-template-columns: 1fr; padding-top: 32px; }
   .door { grid-template-rows: 140px 1fr; }

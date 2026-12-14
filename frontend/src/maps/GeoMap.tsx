@@ -18,7 +18,7 @@ const OV = STYLE.metadata['pise:overlay']
 
 export type Basemap = 'relief' | 'satellite' | 'night' | 'none'
 /** a slow camera tour over these views (hero); stops under prefers-reduced-motion */
-export type Tour = { center: [number, number]; zoom: number; bearing?: number; pitch?: number }[]
+export type Tour = { center: [number, number]; zoom: number; bearing?: number; pitch?: number; padding?: { top: number; bottom: number; left: number; right: number }; still?: boolean }[]
 const NIGHT = nightMap
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -77,8 +77,10 @@ function choroplethColor(property: string, ramp: 'diverging' | 'heat' | 'tanom' 
 }
 
 export function GeoMap({
-  basemap = 'relief', rasters = [], overlays = [], bounds = MOROCCO_BOUNDS, onClick, onFeatureClick, labels = true, interactive = true, className, tooltip, padding = 30, ticks = 'both', pulse = false, tour,
+  basemap = 'relief', rasters = [], overlays = [], bounds = MOROCCO_BOUNDS, onClick, onFeatureClick, labels = true, interactive = true, className, tooltip, padding = 30, ticks = 'both', pulse = false, tour, terrain,
 }: {
+  /** 3D relief from the DEM source, with this vertical exaggeration (Morocco's Atlas needs ~1.5–2 to read at country scale) */
+  terrain?: number
   /** FIRMS points breathe (a halo that grows and fades); off under prefers-reduced-motion */
   pulse?: boolean
   tour?: Tour
@@ -110,7 +112,7 @@ export function GeoMap({
       container: el.current,
       style: structuredClone(STYLE),
       bounds, fitBoundsOptions: { padding: fitPadding(el.current, padding) }, attributionControl: { compact: true }, interactive,
-      maxZoom: 16, minZoom: 3,
+      maxZoom: 16, minZoom: 3, maxPitch: 72,
     })
     m.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top-right')
     m.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
@@ -118,7 +120,7 @@ export function GeoMap({
       m.addImage('atlas-hatch', patternImage('hatch'))
       m.addImage('atlas-dots', patternImage('dots'))
       ;(m.getSource('graticule') as maplibregl.GeoJSONSource).setData(GRATICULE)
-      setReady(true); if (import.meta.env.DEV) (window as any).__tmMap = m; m.once('idle', () => setAcquiring(false))
+      setReady(true); if (import.meta.env.DEV) { const w = window as any; w.__tmMap = m; (w.__tmMaps ??= []).push(m) } m.once('idle', () => setAcquiring(false))
     })
     let raf = 0
     const ticks = () => {
@@ -315,13 +317,27 @@ export function GeoMap({
     return () => cancelAnimationFrame(raf)
   }, [ready, pulse])
 
+  // 3D relief: drape every layer on the DEM, with a sky that fades into the plaster horizon
+  useEffect(() => {
+    const m = map.current
+    if (!m || !ready) return
+    // the graticule is a flat-map reading aid; draped on relief it only cuts across the mountains
+    m.setLayoutProperty('graticule', 'visibility', terrain ? 'none' : 'visible')
+    if (!terrain) { m.setTerrain(null); return }
+    const sky = STYLE.metadata['pise:terrain']
+    m.setTerrain({ source: 'dem', exaggeration: terrain })
+    m.setSky({ 'sky-color': sky.sky, 'horizon-color': sky.horizon, 'fog-color': sky.fog, 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.4 })
+  }, [ready, terrain])
+
   // camera tour (hero): ease from view to view, slowly, forever; never under reduced motion
   const tourKey = JSON.stringify(tour ?? null)
   useEffect(() => {
     const m = map.current
-    if (!m || !ready || !tour?.length || reducedMotion()) return
+    if (!m || !ready || !tour?.length) return
+    // reduced motion: no flight, but the first view is still shown (relief included), at once
+    if (reducedMotion()) { const { still: _s, ...v } = tour.find((x) => x.still) ?? tour[0]; m.jumpTo(v); return }
     let i = 0, stop = false
-    const next = () => { if (stop) return; const v = tour[i++ % tour.length]; m.easeTo({ ...v, duration: 9000, easing: (x) => x * (2 - x) }); m.once('moveend', () => { if (!stop) setTimeout(next, 600) }) }
+    const next = () => { if (stop) return; const { still: _s, ...v } = tour[i++ % tour.length]; m.easeTo({ ...v, duration: 9000, easing: (x) => x * (2 - x) }); m.once('moveend', () => { if (!stop) setTimeout(next, 600) }) }
     const t = setTimeout(next, 1200)
     return () => { stop = true; clearTimeout(t); m.stop() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -330,7 +346,8 @@ export function GeoMap({
   // bounds changes
   const bkey = JSON.stringify(bounds)
   useEffect(() => {
-    if (map.current && ready) map.current.fitBounds(bounds, { padding: fitPadding(el.current, padding), duration: 900 })
+    // a toured map frames itself; fitting the bounds here would cancel the first view
+    if (map.current && ready && !tour?.length) map.current.fitBounds(bounds, { padding: fitPadding(el.current, padding), duration: 900 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bkey, ready])
 
