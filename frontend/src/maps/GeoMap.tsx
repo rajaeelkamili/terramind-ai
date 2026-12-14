@@ -26,7 +26,7 @@ export interface RasterOverlay { id: string; url: string; bounds: number[]; opac
 export interface GeoOverlay {
   id: string
   data: GeoJSON.FeatureCollection
-  kind: 'choropleth' | 'outline' | 'points'
+  kind: 'choropleth' | 'outline' | 'points' | 'columns'
   property?: string // choropleth / points value property
   opacity?: number
   selectedId?: string | null
@@ -35,6 +35,9 @@ export interface GeoOverlay {
   ramp?: 'diverging' | 'heat' | 'tanom'
   /** provenance grammar on the map: observed = solid, derived = hatched, model = dotted at 70 % */
   origin?: 'observed' | 'derived' | 'model' | 'synthetic'
+  /** columns: metres of height per unit of `property`, and the value at the top of the colour ramp */
+  heightPerUnit?: number
+  vmax?: number
 }
 
 
@@ -77,8 +80,10 @@ function choroplethColor(property: string, ramp: 'diverging' | 'heat' | 'tanom' 
 }
 
 export function GeoMap({
-  basemap = 'relief', rasters = [], overlays = [], bounds = MOROCCO_BOUNDS, onClick, onFeatureClick, labels = true, interactive = true, className, tooltip, padding = 30, ticks = 'both', pulse = false, tour, terrain,
+  basemap = 'relief', rasters = [], overlays = [], bounds = MOROCCO_BOUNDS, onClick, onFeatureClick, labels = true, interactive = true, className, tooltip, padding = 30, ticks = 'both', pulse = false, tour, terrain, pitch,
 }: {
+  /** camera tilt in degrees (0 = flat) */
+  pitch?: number
   /** 3D relief from the DEM source, with this vertical exaggeration (Morocco's Atlas needs ~1.5–2 to read at country scale) */
   terrain?: number
   /** FIRMS points breathe (a halo that grows and fades); off under prefers-reduced-motion */
@@ -142,9 +147,9 @@ export function GeoMap({
     m.on('load', ticks)
     m.on('mousemove', (e) => {
       setCursor([e.lngLat.lng, e.lngLat.lat])
-      const f = m.queryRenderedFeatures(e.point).find((x) => x.layer.id.startsWith('ov-') && /-(fill|pts)$/.test(x.layer.id))
+      const f = m.queryRenderedFeatures(e.point).find((x) => x.layer.id.startsWith('ov-') && /-(fill|pts|col)$/.test(x.layer.id))
       m.getCanvas().style.cursor = f ? 'pointer' : ''
-      const ovId = f ? f.layer.id.replace(/^ov-/, '').replace(/-(fill|pts)$/, '') : ''
+      const ovId = f ? f.layer.id.replace(/^ov-/, '').replace(/-(fill|pts|col)$/, '') : ''
       // hover outline: every polygon overlay keeps a "-hov" line layer filtered to the hovered feature
       for (const l of m.getStyle().layers) if (l.id.endsWith('-hov')) m.setFilter(l.id, ['==', ['get', (l.metadata as any)?.idp ?? 'region_id'], f && l.id === `ov-${ovId}-hov` ? (f.properties as any)[(l.metadata as any)?.idp ?? 'region_id'] ?? '' : '__none__'])
       setHover(f && handlers.current.tooltip ? { x: e.point.x, y: e.point.y, id: ovId, props: f.properties as any } : null)
@@ -154,7 +159,7 @@ export function GeoMap({
       const feats = m.queryRenderedFeatures(e.point).filter((f) => f.layer.id.startsWith('ov-') && !f.layer.id.endsWith('-line'))
       if (feats.length && handlers.current.onFeatureClick) {
         const f = feats[0]
-        handlers.current.onFeatureClick(f.layer.id.replace(/^ov-/, '').replace(/-(fill|pts)$/, ''), f.properties as any, [e.lngLat.lng, e.lngLat.lat])
+        handlers.current.onFeatureClick(f.layer.id.replace(/^ov-/, '').replace(/-(fill|pts|col)$/, ''), f.properties as any, [e.lngLat.lng, e.lngLat.lat])
       }
       handlers.current.onClick?.(e.lngLat.lng, e.lngLat.lat)
     })
@@ -254,7 +259,7 @@ export function GeoMap({
     const wanted = new Set(overlays.map((o) => `ov-${o.id}`))
     for (const l of [...m.getStyle().layers]) {
       if (l.id.startsWith('ov-')) {
-        const base = l.id.replace(/-(fill|line|pts|sel|hov|prov)$/, '')
+        const base = l.id.replace(/-(fill|line|pts|sel|hov|prov|pulse|col)$/, '')
         if (!wanted.has(base)) m.removeLayer(l.id)
       }
     }
@@ -295,9 +300,21 @@ export function GeoMap({
         if (pulseRef.current && !m.getLayer(`${id}-pulse`))
           m.addLayer({ id: `${id}-pulse`, type: 'circle', source: id, paint: { 'circle-color': OV.points['circle-color'], 'circle-radius': 4, 'circle-opacity': 0, 'circle-stroke-width': 0 } }, `${id}-pts`)
         m.moveLayer(`${id}-pts`)
+      } else if (o.kind === 'columns') {
+        // 3D columns: height ∝ value (linear, so heights compare honestly), colour on the fire-weather ramp
+        const prop = o.property ?? 'count', top = Math.max(1, o.vmax ?? 1)
+        const color: any = ['interpolate', ['linear'], ['get', prop], ...HEAT_RAMP.flatMap(([k, c]) => [1 + k * (top - 1), c])]
+        const height: any = ['*', ['get', prop], o.heightPerUnit ?? 3000]
+        if (!m.getLayer(`${id}-col`))
+          m.addLayer({ id: `${id}-col`, type: 'fill-extrusion', source: id, paint: { 'fill-extrusion-color': color, 'fill-extrusion-height': height, 'fill-extrusion-base': 0, 'fill-extrusion-opacity': o.opacity ?? 0.9, 'fill-extrusion-vertical-gradient': true } })
+        else {
+          m.setPaintProperty(`${id}-col`, 'fill-extrusion-color', color)
+          m.setPaintProperty(`${id}-col`, 'fill-extrusion-height', height)
+        }
       }
     })
   }, [overlays, ready])
+
 
   // breathing halo under fire points: one rAF loop for every *-pulse layer
   useEffect(() => {
@@ -347,9 +364,11 @@ export function GeoMap({
   const bkey = JSON.stringify(bounds)
   useEffect(() => {
     // a toured map frames itself; fitting the bounds here would cancel the first view
-    if (map.current && ready && !tour?.length) map.current.fitBounds(bounds, { padding: fitPadding(el.current, padding), duration: 900 })
+    // framing and tilt move together (two separate animations would cancel each other); pitch 0 is the flat map
+    const tilt = pitch === undefined ? {} : { pitch, bearing: pitch ? -12 : 0 }
+    if (map.current && ready && !tour?.length) map.current.fitBounds(bounds, { padding: fitPadding(el.current, padding), duration: reducedMotion() ? 0 : 900, ...tilt })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bkey, ready])
+  }, [bkey, ready, pitch])
 
   return (
     <div className={clsx('geomap', basemap === 'night' && 'night', className)}>
