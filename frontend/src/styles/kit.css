@@ -12,6 +12,8 @@
   background: var(--plaster-hi); border: 1px solid var(--rule); border-radius: var(--r2); box-shadow: var(--lift);
   padding: 12px 14px; font-size: 12.5px;
 }
+.sc-toggle { display: none; position: absolute; left: 8px; bottom: 10px; z-index: 7; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--rule-2); background: var(--plaster-hi); color: var(--ink); font: 500 13px/1 var(--sans, inherit); box-shadow: var(--lift); cursor: pointer; }
+.sc-toggle[aria-expanded="true"] { background: var(--ink); color: var(--plaster-hi); border-color: var(--ink); }
 .stage-caption .sc-title { font: 500 14px/1.25 var(--serif); margin-bottom: 8px; display: flex; align-items: center; gap: 8px 12px; justify-content: space-between; flex-wrap: wrap; }
 .stage-col { min-width: 0; padding: 0 48px 120px; background: var(--plaster); position: relative; }
 /* the strata rail on the column edge: one band per chapter, the active one in the hazard colour */
@@ -292,7 +294,11 @@ label.field { display: grid; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
   .chapter { scroll-margin-top: calc(var(--bar-h) + max(38vh, 240px) + 48px); padding-top: 40px; }
   .stage-col { padding: 0 18px 72px; }
   .stage-head { padding: 28px 0 18px; }
-  .stage-caption { display: none; }
+  /* phone: the legend folds into a button so the short map band stays visible; it opens over the map on tap */
+  .stage-caption { display: none; left: 8px; right: 8px; bottom: 94px; max-width: none; max-height: calc(100% - 104px); overflow: auto; }
+  .sc-toggle { bottom: 50px; } /* above the map credits, which take the band's last two lines on a phone */
+  .stage-caption.open { display: block; animation: sheet-in .18s ease-out both; }
+  .sc-toggle { display: inline-flex; }
   .chapter h2 { font-size: 24px; }
   .facts { grid-template-columns: 1fr 1fr; }
   .facts > .fact:nth-child(odd) { padding-left: 0; border-left: 0; }
