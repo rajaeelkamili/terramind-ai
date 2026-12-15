@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -19,6 +19,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from .api.v1 import core, domains  # noqa: E402
+from .core import files  # noqa: E402
 from .core.config import get_settings  # noqa: E402
 from .core.logging import configure_logging, request_id_var  # noqa: E402
 from .core.middleware import ObservabilityMiddleware, RateLimitMiddleware  # noqa: E402
@@ -38,12 +39,24 @@ def _init_db() -> None:
     log.info("startup sync %s", res)
 
 
+def _warm() -> None:
+    """Prepare what every page asks for first."""
+    from .services import analytics, insights, layers
+
+    for prepare in (layers.registry, insights.generate, analytics.regions_map_json, analytics.firms_geojson):
+        with suppress(analytics.NotAvailable):  # not produced yet
+            prepare()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     s = get_settings()
     s.check_production_safety()
     _init_db()
+    stop_watching = files.watch(_warm) if s.watch_files else None
     yield
+    if stop_watching:
+        stop_watching()
 
 
 def create_app() -> FastAPI:

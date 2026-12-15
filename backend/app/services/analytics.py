@@ -10,6 +10,7 @@ import numpy as np
 
 from data_engineering.geospatial.raster import lonlat_to_pixel
 
+from ..core import files
 from ..core.config import get_settings
 
 
@@ -18,24 +19,28 @@ class NotAvailable(LookupError):
 
 
 def _json(path: Path):
-    if not path.exists():
+    """Parsed result file. Shared between requests (see core.files): copy before changing anything."""
+    data = files.read_json(path)
+    if data is None:
         raise NotAvailable(f"{path.parent.name}/{path.name}")
-    return json.loads(path.read_text(encoding="utf-8"))
+    return data
 
 
 # ------------------------------------------------------------------------------------------ flood
 def flood_areas() -> list[dict]:
     s = get_settings()
     out = []
-    for man_p in sorted((s.data_dir / "flood").glob("*/manifest.json")):
-        m = json.loads(man_p.read_text(encoding="utf-8"))
+    for man_p in files.listing(s.data_dir / "flood", "*/manifest.json"):
+        m = files.read_json(man_p)
+        if m is None:  # removed since the last listing
+            continue
         key = m["area"]["key"]
         rep_p = s.artifacts_dir / "flood" / key / "report.json"
         out.append({
             "key": key, "name": m["area"]["name"], "event": m["area"].get("event"), "event_date": m["area"].get("event_date"),
             "bbox": m["area"]["bbox"], "bounds_wgs84": m["bounds_wgs84"], "origin": m.get("origin", "real"),
             "resolution_m": m["grid"]["transform"][0], "steps": {k: v.get("status") for k, v in m["steps"].items()},
-            "has_model": rep_p.exists(), "created_at": m["created_at"], "references": m["area"].get("references", []),
+            "has_model": files.signature(rep_p) is not None, "created_at": m["created_at"], "references": m["area"].get("references", []),
         })
     return out
 
@@ -143,8 +148,44 @@ def regions_geojson() -> dict:
     return _json(get_settings().data_dir / "regions" / "morocco_adm1.geojson")
 
 
+def regions_map_json() -> bytes:
+    """Region polygons with the latest drought/fire indicators (when computed), ready to send.
+
+    The largest response of the API and the same for everyone, so it is encoded once per version of its sources."""
+    s = get_settings()
+    regional = s.artifacts_dir / "regional"
+    sources = (s.data_dir / "regions" / "morocco_adm1.geojson", regional / "drought.json", regional / "fire.json")
+    return _regions_map_json(tuple(files.signature(p) for p in sources))
+
+
 @lru_cache(maxsize=2)
-def _region_names(mtime: float) -> dict[str, str]:
+def _regions_map_json(versions: tuple[files.Signature | None, ...]) -> bytes:
+    fc = regions_geojson()
+    try:
+        d = drought()["regions"]
+    except NotAvailable:
+        d = {}
+    try:
+        f = fire()
+        fr, by = f["regions"], f["firms"]["by_region"]
+    except NotAvailable:
+        fr, by = {}, {}
+    features = []
+    for feat in fc["features"]:
+        p = {k: v for k, v in feat["properties"].items() if k != "sample_points"}
+        rid = p["region_id"]
+        if rid in d:
+            p["spi3"], p["spi3_class"], p["spi3_month"] = d[rid]["spi3"]["value"], d[rid]["spi3"]["class"], d[rid]["spi3"]["month"]
+            p["spi12"], p["temp_anomaly_c"] = d[rid]["spi12"]["value"], d[rid]["temp_anomaly_c"]
+        if rid in fr:
+            p["hdw_percentile"] = fr[rid]["hdw_percentile_in_record"]
+        p["firms_7d"] = by.get(rid, 0)
+        features.append(feat | {"properties": p})
+    return json.dumps(fc | {"features": features}, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+
+
+@lru_cache(maxsize=2)
+def _region_names(version: files.Signature) -> dict[str, str]:
     out = {}
     for f in regions_geojson()["features"]:
         p = f.get("properties") or {}
@@ -156,13 +197,15 @@ def _region_names(mtime: float) -> dict[str, str]:
 def region_name(region_id: str) -> str:
     """Official ADM1 name (accents included) for a region slug; falls back to the slug."""
     path = get_settings().data_dir / "regions" / "morocco_adm1.geojson"
-    if not path.exists():
+    version = files.signature(path)
+    if version is None:
         return region_id
-    return _region_names(path.stat().st_mtime).get(region_id, region_id)
+    return _region_names(version).get(region_id, region_id)
 
 
 def land(area: str | None = None) -> list[dict] | dict:
     root = get_settings().artifacts_dir / "land_degradation"
     if area:
         return _json(root / area / "summary.json")
-    return [json.loads(p.read_text(encoding="utf-8")) | {"key": p.parent.name} for p in sorted(root.glob("*/summary.json"))]
+    found = ((p.parent.name, files.read_json(p)) for p in files.listing(root, "*/summary.json"))
+    return [summary | {"key": key} for key, summary in found if summary is not None]

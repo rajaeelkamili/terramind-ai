@@ -17,6 +17,7 @@ os.environ.update(
     TM_ADMIN_PASSWORD="test-admin-pass-123",
     TM_SECRET_KEY="test-secret-key-not-for-production-0123456789",
     TM_RATE_LIMIT_PER_MINUTE="100000",
+    TM_WATCH_FILES="false",  # tests rewrite files and read them back at once
 )
 (_TMP / "data").mkdir(parents=True)
 (_TMP / "artifacts").mkdir(parents=True)

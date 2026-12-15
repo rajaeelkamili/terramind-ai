@@ -19,6 +19,7 @@ from pyproj import Transformer
 
 from data_engineering.geospatial.raster import GridSpec, colorize, reproject_to_wgs84, to_png_bytes
 
+from ..core import files
 from ..core.config import get_settings
 
 PALETTES = {  # same stops as frontend/src/theme/tokens.ts ("PISÉ" pop identity; rasters are drawn on a light survey map)
@@ -163,9 +164,9 @@ def _registry_cached(stamp: float) -> dict[str, Layer]:
 
 def _stamp() -> float:
     s = get_settings()
-    paths = [s.data_dir / "catalog.json", *(s.artifacts_dir.glob("flood/*/report.json")), *(s.artifacts_dir.glob("land_degradation/*/summary.json")),
-             *(s.data_dir.glob("flood/*/manifest.json"))]
-    return max((p.stat().st_mtime for p in paths if p.exists()), default=0.0)
+    paths = [s.data_dir / "catalog.json", *files.listing(s.artifacts_dir, "flood/*/report.json"),
+             *files.listing(s.artifacts_dir, "land_degradation/*/summary.json"), *files.listing(s.data_dir, "flood/*/manifest.json")]
+    return max((sig[0] / 1e9 for p in paths if (sig := files.signature(p))), default=0.0)
 
 
 def registry() -> dict[str, Layer]:

@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     access_token_minutes: int = 60
     cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["http://localhost:5173", "http://localhost:8080"])
     rate_limit_per_minute: int = 240
+    watch_files: bool = True  # check result files in the background instead of during requests
 
     admin_email: str = "admin@terramind.local"
     admin_password: str = "change-me-admin"  # noqa: S105 — dev placeholder; refused in production
