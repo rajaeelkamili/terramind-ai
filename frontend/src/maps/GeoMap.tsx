@@ -131,6 +131,8 @@ export function GeoMap({
     const ticks = () => {
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => {
+        // the rulers assume a flat, north-up map: tilted or rotated, their spacing would mislabel latitudes
+        if (m.getPitch() > 1 || Math.abs(m.getBearing()) > 1) { setGrid({ lons: [], lats: [] }); return }
         const b = m.getBounds(), c = m.getContainer()
         const step = m.getZoom() >= 6.5 ? 1 : 2
         const lons: { v: number; x: number }[] = [], lats: { v: number; y: number }[] = []

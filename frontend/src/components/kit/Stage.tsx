@@ -3,7 +3,9 @@
 // map (the page passes `active` into its own map state), so reading and looking stay in step.
 // Desktop: map left (sticky, full height), column right. Tablet/phone: map sticky on top, column below.
 import clsx from 'clsx'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { Layers, X } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useI18n } from '../../app/i18n'
 import { reducedMotion } from '../../app/motion'
 
 export interface ChapterRef { id: string; label: string }
@@ -55,7 +57,7 @@ export function Stage({ hazard, head, map, mapCaption, chapters, active, onActiv
     <div className={clsx('stage', hazard && `hz-${hazard}`)}>
       <div className="stage-map">
         {map}
-        {mapCaption && <div className="stage-caption">{mapCaption}</div>}
+        {mapCaption && <MapCaption>{mapCaption}</MapCaption>}
       </div>
       <div className="stage-col" ref={col}>
         <header className="stage-head">{head}</header>
@@ -94,5 +96,29 @@ export function PageHead({ kicker, title, lede, question, aside }: { kicker: Rea
       {question && <p className="ph-question"><span>?</span>{question}</p>}
       {aside && <div className="ph-aside">{aside}</div>}
     </div>
+  )
+}
+
+/** The map's legend and controls. Desktop: always open in the map's corner. Phone (≤720 px, where the map is a short
+ *  band above the text): folded into a "Legend" button so the map stays visible, opening over it on tap. Same content
+ *  either way, so the controls in it (indicator switch, 3D columns…) exist on every screen. */
+function MapCaption({ children }: { children: ReactNode }) {
+  const { lang } = useI18n()
+  const fr = lang === 'fr'
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+  return (
+    <>
+      <button type="button" className="sc-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
+        {open ? <X size={14} aria-hidden /> : <Layers size={14} aria-hidden />}{open ? (fr ? 'Fermer' : 'Close') : (fr ? 'Légende' : 'Legend')}
+      </button>
+      <div className={clsx('stage-caption', open && 'open')} id={id}>{children}</div>
+    </>
   )
 }
