@@ -12,6 +12,7 @@ import type { Hazard } from '../../theme/tokens'
 import { fmt, prettyRegion, useMission } from '../../components/ui'
 import { useDatasets, useDrought, useFire, useFirms, useFloodAreas, useFloodManifest, useFloodReport, useLand, useLayers, useRegionsGeo } from '../../hooks/useApi'
 import { useSpiTimeline } from '../../hooks/useSpiTimeline'
+import { useUrlChoice, useUrlValue } from '../../hooks/useUrlState'
 import { GeoMap, LegendScale, MOROCCO_BOUNDS, type GeoOverlay, type RasterOverlay, type Tour } from '../../maps/GeoMap'
 import { withValues } from '../../maps/regions'
 
@@ -33,9 +34,13 @@ export default function Overview() {
   const floodManifest = useFloodManifest(flood?.key ?? null)
   const land = useLand()
   const ds = useDatasets()
-  const tl = useSpiTimeline('spi12')
-  const [chapter, setChapter] = useState<Ch>('drought')
-  const [sel, setSel] = useState<string | null>(null)
+  const tl = useSpiTimeline('spi12', true, useUrlValue('month'))
+  const [chapter, setChapter] = useUrlChoice<Ch>('chapter', ['drought', 'fire', 'flood', 'land', 'record'])
+  const [picked, setPicked] = useUrlValue('region')
+  const [preview, setPreview] = useState<string | null>(null) // pointing at a row previews it; only a click is kept in the address
+  const selId = preview ?? picked
+  const sel = selId && drought.data?.regions[selId] ? selId : null
+  const setSel = (id: string | null) => { setPreview(null); setPicked(id) }
 
   const spi3 = useMemo(() => Object.fromEntries(Object.entries(drought.data?.regions ?? {}).map(([k, r]) => [k, r.spi3.value])), [drought.data])
   const hdw = useMemo(() => Object.fromEntries(Object.entries(fire.data?.regions ?? {}).map(([k, r]) => [k, r.hdw_percentile_in_record])), [fire.data])
@@ -187,7 +192,7 @@ export default function Overview() {
         </Facts>
         <div className="dots-rank" aria-label={fr ? 'Régions classées par SPI-3' : 'Regions ranked by SPI-3'}>
           {ranked.map(([id, r]) => (
-            <button key={id} className={id === sel ? 'on' : undefined} onClick={() => setSel(id)} onMouseEnter={() => setSel(id)}>
+            <button key={id} className={id === sel ? 'on' : undefined} onClick={() => setSel(id)} onMouseEnter={() => setPreview(id)}>
               <i style={{ background: spiColor(r.spi3.value!) }} /><span>{prettyRegion(id)}</span><b className="mono">{fmt(r.spi3.value, 2)}</b>
             </button>
           ))}

@@ -5,11 +5,12 @@ import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Crosshair, Flame, Layers, MapPin, Radio, X } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { DIVERGING_RAMP } from '../../charts/scales'
 import { ProvenanceTag, Seg } from '../../components/kit'
 import { fmt, prettyRegion } from '../../components/ui'
 import { useFirms, useLayers, useRegionsGeo } from '../../hooks/useApi'
+import { useUrlChoice, useUrlQuery, type UrlPatch } from '../../hooks/useUrlState'
 import { GeoMap, LegendScale, MOROCCO_BOUNDS, type Basemap, type GeoOverlay, type RasterOverlay } from '../../maps/GeoMap'
 import { BASEMAP_LABEL } from '../../maps/basemaps'
 import { withValues } from '../../maps/regions'
@@ -30,36 +31,55 @@ const useNarrow = () => {
   return n
 }
 
+const DEFAULT_LAYERS = ['shared.regions', 'fire.firms']
+
 export default function RiskMap() {
   const { lang } = useI18n()
   const fr = lang === 'fr'
   const layers = useLayers()
   const regionsGeo = useRegionsGeo()
   const firms = useFirms()
-  const [params] = useSearchParams()
   const narrow = useNarrow()
-  const [active, setActive] = useState<Record<string, boolean>>({})
+  // what is on the map lives in the address (?layers=a,b&compare=a,b…); ?layer=x is the short form used by search
+  const [query, setQuery] = useUrlQuery()
+  const single = query.get('layer'), several = query.get('layers')
+  const active = useMemo<Record<string, boolean>>(() => {
+    const known = new Set(layers.data?.map((l) => l.id))
+    const asked = (single !== null ? [single] : several !== null ? several.split(',') : DEFAULT_LAYERS).filter((id) => known.has(id))
+    // a link whose layers no longer exist opens the default map; an empty list is a choice (everything off)
+    const on = asked.length || several === '' ? asked : DEFAULT_LAYERS
+    return layers.data ? Object.fromEntries(on.map((id) => [id, true])) : {}
+  }, [layers.data, single, several])
+  const setLayers = (next: Record<string, boolean>, more: UrlPatch = {}) => {
+    const on = Object.keys(next).filter((id) => next[id])
+    const isDefault = on.length === DEFAULT_LAYERS.length && DEFAULT_LAYERS.every((id) => next[id])
+    setQuery({ layer: null, layers: isDefault ? null : on.join(','), ...more })
+  }
   const [opacity, setOpacity] = useState<Record<string, number>>({})
-  const [basemap, setBasemap] = useState<Basemap>('night')
-  const [indicator, setIndicator] = useState<Ind>('spi3')
-  const [month, setMonth] = useState<string | null>(null)
+  const [basemap, setBasemap] = useUrlChoice<Basemap>('basemap', ['night', 'relief', 'satellite'])
+  const [indicator, setIndicator] = useUrlChoice<Ind>('indicator', ['spi3', 'spi12', 't_anom'])
+  const urlMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(query.get('month') ?? '') ? query.get('month') : null
+  const [month, setMonth] = useState<string | null>(urlMonth)
+  const [seenMonth, setSeenMonth] = useState(urlMonth)
+  if (urlMonth !== seenMonth) { setSeenMonth(urlMonth); setMonth(urlMonth) } // link or Back/Forward
   const [selected, setSelected] = useState<string | null>(null)
   const [inspect, setInspect] = useState<Inspection | null>(null)
   const [reading, setReading] = useState(false)
-  const [compare, setCompare] = useState<{ a: string; b: string; mix: number } | null>(null)
+  const [mix, setMix] = useState(0.5)
+  const pair = query.get('compare')
+  const compare = useMemo(() => {
+    const [a, b] = (pair ?? '').split(',')
+    const ok = (id?: string) => !!layers.data?.some((l) => l.id === id && l.kind === 'raster')
+    return ok(a) && ok(b) ? { a, b, mix } : null
+  }, [pair, mix, layers.data])
+  const setCompare = (c: { a: string; b: string } | null) => setQuery({ compare: c && `${c.a},${c.b}` })
   const [focus, setFocus] = useState<number[] | null>(null)
   const [drawer, setDrawer] = useState<'layers' | 'read' | null>(null)
 
-  // default active layers / deep link (?layer=…)
-  useEffect(() => {
-    if (!layers.data || Object.keys(active).length) return
-    const deep = params.get('layer')
-    const init: Record<string, boolean> = { 'shared.regions': !deep, 'fire.firms': !deep }
-    if (deep) init[deep] = true
-    setActive(init)
-    const l = layers.data.find((x) => x.id === deep)
-    if (l?.bounds) setFocus(l.bounds)
-  }, [layers.data, params, active])
+  // a link to a study-area layer opens on that area, until the reader goes elsewhere
+  const [opened] = useState(() => ({ layers: single ?? several, compare: pair }))
+  const linked = (single ?? opened.compare ?? opened.layers ?? '').split(',').map((id) => layers.data?.find((l) => l.id === id)?.bounds).find(Boolean)
+  const view = single !== null ? linked ?? focus : focus ?? linked
 
   const indMap = useQuery({
     queryKey: ['ind-map', indicator, month],
@@ -108,7 +128,10 @@ export default function RiskMap() {
 
   const activeLegend = (layers.data ?? []).filter((l) => active[l.id] && (l.kind === 'raster' || l.id === 'drought.spi3'))
   const months = indMap.data?.available_months ?? []
+  if (month && months.length && !months.includes(month)) setMonth(null) // outside the record: latest month, not an empty map
   const mIdx = months.indexOf(indMap.data?.month ?? '')
+  // the slider moves freely; the address is written once, when it is released
+  const keepMonth = () => setQuery({ month: month === months[months.length - 1] ? null : month })
   const rasterIds = (layers.data ?? []).filter((l) => l.kind === 'raster').map((l) => l.id)
   // satellite feed: the latest FIRMS detections, newest first (a snapshot at acquisition time, not a live stream)
   const feed = useMemo(() => {
@@ -118,7 +141,7 @@ export default function RiskMap() {
   const acquired = (firms.data as any)?.acquired_at as string | undefined
   const nFires = firms.data?.features.length
   const stamp = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`
-  const toggle = (l: MapLayer) => { setCompare(null); setActive((a) => ({ ...a, [l.id]: !a[l.id] })); if (!active[l.id] && l.bounds) setFocus(l.bounds) }
+  const toggle = (l: MapLayer) => { setLayers({ ...active, [l.id]: !active[l.id] }, { compare: null }); if (!active[l.id] && l.bounds) setFocus(l.bounds) }
 
   return (
     <div className="lm cmd">
@@ -155,19 +178,19 @@ export default function RiskMap() {
           {compare ? (
             <div className="stack" style={{ gap: 8 }}>
               <select value={compare.a} onChange={(e) => setCompare({ ...compare, a: e.target.value })} aria-label="A">{rasterIds.map((i) => <option key={i} value={i}>A · {L(i)?.title}</option>)}</select>
-              <input type="range" min={0} max={1} step={0.02} value={compare.mix} onChange={(e) => setCompare({ ...compare, mix: +e.target.value })} aria-label={fr ? 'Fondu A/B' : 'Cross-fade A/B'} />
+              <input type="range" min={0} max={1} step={0.02} value={compare.mix} onChange={(e) => setMix(+e.target.value)} aria-label={fr ? 'Fondu A/B' : 'Cross-fade A/B'} />
               <select value={compare.b} onChange={(e) => setCompare({ ...compare, b: e.target.value })} aria-label="B">{rasterIds.map((i) => <option key={i} value={i}>B · {L(i)?.title}</option>)}</select>
               <button className="btn sm ghost" onClick={() => setCompare(null)}>{fr ? 'Quitter la comparaison' : 'Exit comparison'}</button>
             </div>
           ) : (
-            <button className="btn sm ghost" disabled={rasterIds.length < 2} onClick={() => { const a = rasterIds[0], b = rasterIds[1]; setCompare({ a, b, mix: 0.5 }); const lb = L(a)?.bounds; if (lb) setFocus(lb) }}>{fr ? 'Comparer A / B' : 'Compare A / B'}</button>
+            <button className="btn sm ghost" disabled={rasterIds.length < 2} onClick={() => { const a = rasterIds[0], b = rasterIds[1]; setMix(0.5); setCompare({ a, b }); const lb = L(a)?.bounds; if (lb) setFocus(lb) }}>{fr ? 'Comparer A / B' : 'Compare A / B'}</button>
           )}
         </div>
       </aside>
 
       <div className="lm-map">
         <GeoMap ticks="both" pulse basemap={basemap} rasters={rasters} overlays={overlays} onClick={onMapClick} padding={narrow ? { top: 60, bottom: 40, left: 16, right: 16 } : 40}
-          bounds={focus ? [[focus[0], focus[1]], [focus[2], focus[3]]] : MOROCCO_BOUNDS} />
+          bounds={view ? [[view[0], view[1]], [view[2], view[3]]] : MOROCCO_BOUNDS} />
         {narrow && (
           <div className="lm-drawers" role="group" aria-label={fr ? 'Panneaux' : 'Panels'}>
             <button className="btn sm" aria-pressed={drawer === 'layers'} onClick={() => setDrawer(drawer === 'layers' ? null : 'layers')}><Layers />{fr ? 'Couches' : 'Layers'}</button>
@@ -180,7 +203,8 @@ export default function RiskMap() {
               <Seg size="sm" label={fr ? 'Indicateur' : 'Indicator'} value={indicator} onChange={setIndicator} options={[['spi3', 'SPI-3'], ['spi12', 'SPI-12'], ['t_anom', fr ? 'Anom. T' : 'T anom.']]} />
               <span className="mono" style={{ fontSize: 13 }}>{indMap.data?.month ?? '—'}</span>
             </div>
-            <input type="range" min={0} max={Math.max(0, months.length - 1)} value={mIdx < 0 ? months.length - 1 : mIdx} aria-label={fr ? 'Mois' : 'Month'} onChange={(e) => setMonth(months[+e.target.value])} />
+            <input type="range" min={0} max={Math.max(0, months.length - 1)} value={mIdx < 0 ? months.length - 1 : mIdx} aria-label={fr ? 'Mois' : 'Month'} onChange={(e) => setMonth(months[+e.target.value])}
+              onPointerUp={keepMonth} onKeyUp={keepMonth} onBlur={keepMonth} />
             <div className="legend-scale"><span>{months[0]}</span><span><ProvenanceTag type="derived" source="NASA POWER" compact /></span><span>{months[months.length - 1]}</span></div>
           </div>
         )}
@@ -197,7 +221,7 @@ export default function RiskMap() {
             {feed.map((f, i) => {
               const [lon, lat] = f.geometry.coordinates
               return (
-                <li key={i}><button onClick={() => { setActive((a) => ({ ...a, 'fire.firms': true })); setFocus([lon - 0.35, lat - 0.25, lon + 0.35, lat + 0.25]); if (narrow) setDrawer(null) }}>
+                <li key={i}><button onClick={() => { setLayers({ ...active, 'fire.firms': true }); setFocus([lon - 0.35, lat - 0.25, lon + 0.35, lat + 0.25]); if (narrow) setDrawer(null) }}>
                   <span className="feed-t mono">{stamp(f.properties.acq_datetime)}</span>
                   <span className="feed-r">{f.properties.region_id ? prettyRegion(f.properties.region_id) : `${lat.toFixed(2)}, ${lon.toFixed(2)}`}</span>
                   <span className="feed-m mono">{f.properties.frp != null ? `${fmt(f.properties.frp, 1)} MW` : ''} · {f.properties.daynight === 'N' ? (fr ? 'nuit' : 'night') : (fr ? 'jour' : 'day')}</span>

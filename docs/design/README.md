@@ -40,6 +40,11 @@ each indicator separately — never a combined risk score. The map follows the c
 its page. Reached from search (accent-insensitive), the home map card, the command post and the Drought/Fire region
 views.
 
+**Shareable views.** The address holds the view: chapter, region, indicator, month, display mode, basemap, layers and
+A/B comparison (`hooks/useUrlState.ts`, no dependency). Defaults are left out; unknown chapters, regions, layers or
+months fall back to the default view. Changes replace the history entry, so Back leaves the page instead of replaying
+the scroll. Hover, clicked points, layer opacity and manual pan/zoom are not kept.
+
 ## Principles
 - **Lime plaster, bitumen ink, one earth pigment per hazard.** Paper #f2eee8, ink #2a2420. Flood = deep oued blue,
   fire = burnt clay, drought = ochre, land = argan olive. AI explanations alone use indigo. There is no alert red and

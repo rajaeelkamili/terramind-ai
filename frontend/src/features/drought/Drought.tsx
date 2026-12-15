@@ -10,6 +10,7 @@ import { Block, Chapter, Fact, Facts, Legend, PageHead, ProvenanceTag, Seg, Stag
 import { Async, Callout, fmt, prettyRegion, useMission } from '../../components/ui'
 import { useDrought, useDroughtRegion, useForecast, useRegionsGeo } from '../../hooks/useApi'
 import { useSpiTimeline } from '../../hooks/useSpiTimeline'
+import { useUrlChoice, useUrlValue } from '../../hooks/useUrlState'
 import { GeoMap, type GeoOverlay } from '../../maps/GeoMap'
 import { regionBounds, withValues } from '../../maps/regions'
 import { api } from '../../services/api'
@@ -25,12 +26,13 @@ export default function Drought() {
   const d = useDrought()
   const geo = useRegionsGeo()
   const fc = useForecast()
-  const [chapter, setChapter] = useState('now')
-  const [sel, setSel] = useState<string | null>(null)
+  const [chapter, setChapter] = useUrlChoice<string>('chapter', ['now', 'where', 'time', 'outlook', 'method'])
+  const [selId, setSel] = useUrlValue('region')
+  const sel = selId && d.data?.regions[selId] ? selId : null // only a region the data knows
   const [hover, setHover] = useState<string | null>(null)
-  const [ind, setInd] = useState<Ind>('spi3')
+  const [ind, setInd] = useUrlChoice<Ind>('indicator', ['spi3', 'spi12'])
   const region = useDroughtRegion(sel)
-  const tl = useSpiTimeline(ind)
+  const tl = useSpiTimeline(ind, true, useUrlValue('month'))
 
   const rows = useMemo(() => Object.entries(d.data?.regions ?? {}).sort((a, b) => (a[1][ind].value ?? 0) - (b[1][ind].value ?? 0)), [d.data, ind])
   const overlays: GeoOverlay[] = useMemo(() => geo.data

@@ -8,6 +8,7 @@ import { HEAT_RAMP } from '../../charts/scales'
 import { Block, Chapter, Fact, Facts, Legend, PageHead, ProvenanceTag, Seg, Stage } from '../../components/kit'
 import { Async, Callout, ErrorState, fmt, prettyRegion, useMission } from '../../components/ui'
 import { useFire, useFireRegion, useFirms, useRegionsGeo } from '../../hooks/useApi'
+import { useUrlChoice, useUrlValue } from '../../hooks/useUrlState'
 import { GeoMap, type GeoOverlay } from '../../maps/GeoMap'
 import { hexBins } from '../../maps/hexbin'
 import { regionBounds, withValues } from '../../maps/regions'
@@ -20,13 +21,14 @@ export default function Fire() {
   const f = useFire()
   const firms = useFirms()
   const geo = useRegionsGeo()
-  const [chapter, setChapter] = useState('now')
-  const [sel, setSel] = useState<string | null>(null)
+  const [chapter, setChapter] = useUrlChoice<string>('chapter', ['now', 'where', 'history', 'method'])
+  const [selId, setSel] = useUrlValue('region')
+  const sel = selId && f.data?.regions[selId] ? selId : null // only a region the data knows
   const [hover, setHover] = useState<string | null>(null)
   const [pt, setPt] = useState<Record<string, any> | null>(null)
   const w = useFireRegion(sel)
   // chapter 1 can show the detections as 3D columns: counts per 25 km hexagon (a derived summary of the same points)
-  const [view, setView] = useState<'points' | 'columns'>('points')
+  const [view, setView] = useUrlChoice('view', ['points', 'columns'])
   const bins = useMemo(() => (firms.data ? hexBins(firms.data, 25) : null), [firms.data])
   const binMax = useMemo(() => Math.max(1, ...(bins?.features.map((f) => f.properties.count) ?? [1])), [bins])
   const cols = view === 'columns' && chapter === 'now' && !!bins

@@ -8,6 +8,7 @@ import { Bars, Calibration } from '../../charts/charts'
 import { Block, Chapter, Fact, Facts, PageHead, ProvenanceTag, Seg, Stage } from '../../components/kit'
 import { Async, Callout, EmptyState, ErrorState, MODALITY_COLOR, ModalityTag, fmt, useMission } from '../../components/ui'
 import { useAuth, useFloodAreas, useFloodManifest, useFloodReport, useLayers } from '../../hooks/useApi'
+import { useUrlChoice, useUrlValue } from '../../hooks/useUrlState'
 import { GeoMap, LegendScale, type Basemap } from '../../maps/GeoMap'
 import { BASEMAP_LABEL } from '../../maps/basemaps'
 import { ApiError, api, post } from '../../services/api'
@@ -21,14 +22,14 @@ export default function Flood() {
   const fr = lang === 'fr'
   const mission = useMission('flood')
   const areas = useFloodAreas()
-  const [areaKey, setAreaKey] = useState<string | null>(null)
-  const area = areas.data?.find((a) => a.key === (areaKey ?? areas.data?.[0]?.key))
+  const [areaKey, setAreaKey] = useUrlValue('area')
+  const area = areas.data?.find((a) => a.key === areaKey) ?? areas.data?.[0]
   const report = useFloodReport(area?.key ?? null)
   const manifest = useFloodManifest(area?.key ?? null)
   const layers = useLayers()
-  const [chapter, setChapter] = useState('observed')
-  const [obsId, setObsId] = useState<string | null>(null)
-  const [basemap, setBasemap] = useState<Basemap>('satellite')
+  const [chapter, setChapter] = useUrlChoice<string>('chapter', ['observed', 'model', 'experiments', 'explain', 'data'])
+  const [obsId, setObsId] = useUrlValue('layer')
+  const [basemap, setBasemap] = useUrlChoice<Basemap>('basemap', ['satellite', 'relief'])
   const [showObs, setShowObs] = useState(false)
   const [pt, setPt] = useState<FloodInspect | null>(null)
   const [inspecting, setInspecting] = useState(false)
