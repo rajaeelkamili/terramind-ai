@@ -1,12 +1,12 @@
 // Land degradation — a Stage page on the study area. Chapter 1 shows the place itself (Sentinel-2 mosaic, no layer);
 // chapter 2 lays the change layers over it (trend class, slope…); chapter 3 is the year-by-year record; chapter 4
 // the method and why a decline is a signal to investigate, not a diagnosis.
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bars, LineChart } from '../../charts/charts'
 import { Block, Chapter, Fact, Facts, PageHead, ProvenanceTag, Seg, Stage } from '../../components/kit'
 import { Async, Callout, fmt, useMission } from '../../components/ui'
 import { useLand, useLayers } from '../../hooks/useApi'
+import { useUrlChoice, useUrlValue } from '../../hooks/useUrlState'
 import { GeoMap, LegendScale } from '../../maps/GeoMap'
 import { useI18n } from '../../app/i18n'
 
@@ -16,8 +16,8 @@ export default function Land() {
   const mission = useMission('land')
   const land = useLand()
   const layers = useLayers()
-  const [chapter, setChapter] = useState('place')
-  const [layerId, setLayerId] = useState<string | null>(null)
+  const [chapter, setChapter] = useUrlChoice<string>('chapter', ['place', 'change', 'years', 'method'])
+  const [layerId, setLayerId] = useUrlValue('layer')
   const a = land.data?.[0]
   const ls = a ? (layers.data ?? []).filter((l) => l.id.startsWith(`land.${a.key}.`)) : []
   const layer = ls.find((l) => l.id === layerId) ?? ls[0]

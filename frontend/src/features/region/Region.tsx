@@ -2,13 +2,14 @@
 // comes from the same API as the hazard pages (drought and fire are computed per region; the flood and land studies
 // cover one area each and are shown only where they overlap the region). Nothing is aggregated into a composite
 // "risk score": the four hazards stay separate, each with its own source and date.
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ColumnBars, LineChart } from '../../charts/charts'
 import { DIVERGING_RAMP, DRY_WET } from '../../charts/scales'
 import { Block, Chapter, Fact, Facts, Legend, PageHead, Stage } from '../../components/kit'
 import { Async, fmt, prettyRegion } from '../../components/ui'
 import { useDrought, useDroughtRegion, useFire, useFireRegion, useFirms, useFloodAreas, useLand, useRegions, useRegionsGeo } from '../../hooks/useApi'
+import { useUrlChoice } from '../../hooks/useUrlState'
 import { GeoMap, type GeoOverlay } from '../../maps/GeoMap'
 import { regionBounds, withValues } from '../../maps/regions'
 import { useI18n } from '../../app/i18n'
@@ -35,7 +36,7 @@ export default function Region() {
   const land = useLand()
   const dr = useDroughtRegion(id || null)
   const fw = useFireRegion(id || null)
-  const [chapter, setChapter] = useState('water')
+  const [chapter, setChapter] = useUrlChoice<string>('chapter', ['water', 'fire', 'studies', 'compare'])
 
   const region = regions.data?.find((r) => r.id === id)
   const name = prettyRegion(id)

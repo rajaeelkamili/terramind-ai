@@ -5,8 +5,10 @@
 import clsx from 'clsx'
 import { Layers, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigationType } from 'react-router-dom'
 import { useI18n } from '../../app/i18n'
 import { reducedMotion } from '../../app/motion'
+import { isOwnWrite } from '../../hooks/useUrlState'
 
 export interface ChapterRef { id: string; label: string }
 
@@ -25,6 +27,8 @@ export function Stage({ hazard, head, map, mapCaption, chapters, active, onActiv
   const cb = useRef(onActive)
   useEffect(() => { cb.current = onActive })
   const ids = chapters.map((c) => c.id).join('|')
+  // while a chapter from the address is being brought into view, scroll events must not rewrite the active chapter
+  const restoring = useRef(false)
 
   // The chapter whose top has passed 40 % of the viewport is the active one. Computed on scroll (rAF-throttled)
   // so that chapters rendered later — after their data arrives — are picked up without re-observing.
@@ -32,11 +36,15 @@ export function Stage({ hazard, head, map, mapCaption, chapters, active, onActiv
     let raf = 0
     const pick = () => {
       raf = 0
+      if (restoring.current) return
       const els = [...(col.current?.querySelectorAll<HTMLElement>('[data-chapter]') ?? [])]
       if (!els.length) return
       const line = window.innerHeight * 0.4
       let cur = els[0]
-      for (const el of els) if (el.getBoundingClientRect().top <= line) cur = el
+      // a chapter brought to its resting place (below the sticky map on phones) counts as reached, even under the line
+      const px = (v: string) => parseFloat(v) || 0
+      const rest = px(getComputedStyle(document.documentElement).scrollPaddingTop) + px(getComputedStyle(els[0]).scrollMarginTop) + 2
+      for (const el of els) if (el.getBoundingClientRect().top <= Math.max(line, rest)) cur = el
       // at the very bottom of the page the last chapter wins even if it is short
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = els[els.length - 1]
       cb.current(cur.dataset.chapter!)
@@ -46,6 +54,46 @@ export function Stage({ hazard, head, map, mapCaption, chapters, active, onActiv
     window.addEventListener('resize', on)
     return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on); cancelAnimationFrame(raf) }
   }, [ids])
+
+  // Open on the chapter named in the address: on first display, and when a link or Back/Forward changes it in place.
+  // Chapters above it grow as their data arrives, so its position is held until the layout settles or the reader moves.
+  const loc = useLocation()
+  const navType = useNavigationType()
+  const first = useRef(true)
+  const target = useRef(active)
+  useEffect(() => { target.current = active })
+  useEffect(() => {
+    const opening = first.current
+    first.current = false
+    const id = target.current
+    const isFirst = id === ids.split('|')[0]
+    if (opening ? isFirst : isOwnWrite(loc.state) && navType !== 'POP') return
+    if (isFirst) { window.scrollTo(0, 0); return }
+    const root = col.current
+    if (!root) return
+    restoring.current = true
+    let settle = 0
+    const place = () => {
+      const el = root.querySelector<HTMLElement>(`[data-chapter="${CSS.escape(id)}"]`)
+      if (!el) return
+      el.scrollIntoView({ behavior: 'instant', block: 'start' })
+      clearTimeout(settle)
+      settle = window.setTimeout(stop, 1500)
+    }
+    const ro = new ResizeObserver(place)
+    const moves = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+    const cap = window.setTimeout(() => stop(), 15_000)
+    function stop() {
+      restoring.current = false
+      ro.disconnect(); clearTimeout(settle); clearTimeout(cap)
+      moves.forEach((m) => window.removeEventListener(m, stop))
+    }
+    moves.forEach((m) => window.addEventListener(m, stop, { passive: true }))
+    ro.observe(root)
+    return stop
+    // loc.key: one run per navigation; the page's own writes are filtered above
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loc.key])
 
   const jump = (id: string) => {
     const el = col.current?.querySelector<HTMLElement>(`[data-chapter="${id}"]`)
