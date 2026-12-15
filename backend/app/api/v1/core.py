@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import Response
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
@@ -173,29 +174,9 @@ def list_regions(db: Session = Depends(get_db)):
 def regions_geojson():
     """Region polygons enriched with the latest drought/fire indicators (when computed)."""
     try:
-        fc = analytics.regions_geojson()
+        return Response(analytics.regions_map_json(), media_type="application/json")
     except NotAvailable as exc:
         raise HTTPException(404, f"Regions not ingested yet ({exc})") from exc
-    try:
-        d = analytics.drought()["regions"]
-    except NotAvailable:
-        d = {}
-    try:
-        f = analytics.fire()
-        fr, by = f["regions"], f["firms"]["by_region"]
-    except NotAvailable:
-        fr, by = {}, {}
-    for feat in fc["features"]:
-        p = feat["properties"]
-        rid = p["region_id"]
-        p.pop("sample_points", None)
-        if rid in d:
-            p["spi3"], p["spi3_class"], p["spi3_month"] = d[rid]["spi3"]["value"], d[rid]["spi3"]["class"], d[rid]["spi3"]["month"]
-            p["spi12"], p["temp_anomaly_c"] = d[rid]["spi12"]["value"], d[rid]["temp_anomaly_c"]
-        if rid in fr:
-            p["hdw_percentile"] = fr[rid]["hdw_percentile_in_record"]
-        p["firms_7d"] = by.get(rid, 0)
-    return fc
 
 
 @router.get("/regions/at", tags=["regions"])
