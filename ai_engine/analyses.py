@@ -142,9 +142,9 @@ def land(area: str = "draa_zagora") -> dict:
     cls = classify(stack, res)
     veg = np.nanmax(stack, 0) > 0.2  # pixels that were vegetated at least once (oases, fields)
     bare = np.isfinite(cls) & ~veg
-    # Bare desert surfaces show a small systematic NDVI drift between years (radiometric/processing-baseline
-    # and soil-moisture effects). Trends there are not vegetation change, so classification is restricted
-    # to pixels that were vegetated at least once.
+    # Trends on bare desert are not vegetation change, so classification is restricted to pixels that were
+    # vegetated at least once. The bare-soil median is kept as a control: it should stay flat, and a drift
+    # means a radiometric or processing problem (that is how a doubly-subtracted Sentinel-2 offset showed up).
     bare_drift = {str(y): _f(np.nanmedian(v[bare])) for y, v in zip(years, stack, strict=True)} if bare.any() else {}
     cls = np.where(veg, cls, np.nan).astype("float32")
     out = artifacts_dir() / "land_degradation" / area
@@ -174,7 +174,7 @@ def land(area: str = "draa_zagora") -> dict:
             "Alternative explanations: drought years at the end of the series, fallowing, crop changes, irrigation, bayoud disease or fire in palm groves, urban growth.",
             "Same spring window each year limits — but does not remove — phenology and crop-calendar effects.",
             "Only 9 annual points: low statistical power; Mann–Kendall here ignores serial correlation.",
-            "Trends are assessed only where NDVI exceeded 0.2 in at least one year. Bare desert pixels show a systematic inter-annual NDVI drift (see bare_soil_median_ndvi_by_year) that would otherwise be misread as large-scale 'greening'.",
+            "Trends are assessed only where NDVI exceeded 0.2 in at least one year. The median NDVI of the remaining bare pixels (bare_soil_median_ndvi_by_year) is a control: a drift there would point to a sensor or processing artefact, not to vegetation.",
         ],
         "layers": {"sen_slope": f"land_degradation/{area}/sen_slope.tif", "trend_class": f"land_degradation/{area}/trend_class.tif"},
     }

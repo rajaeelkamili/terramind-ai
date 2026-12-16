@@ -45,8 +45,10 @@ Credentials are read from the environment only and never written to the catalog,
 ## Preprocessing
 
 * CRS validation and reprojection to a per-study-area UTM grid (`EPSG:326xx`); all layers aligned to one `GridSpec`.
-* Sentinel-2: SCL cloud/shadow/snow mask (classes 0, 1, 3, 8, 9, 10), scale/offset from STAC `raster:bands`
-  (processing-baseline ≥ 04.00 offset handled), reflectance clamped to ≥ 1e-4 before index computation,
+* Sentinel-2: SCL cloud/shadow/snow mask (classes 0, 1, 3, 8, 9, 10), scale from STAC `raster:bands`;
+  the baseline ≥ 04.00 offset (−0.1) is applied only if the pixels still carry it — Earth Search declares it but
+  has already removed it, Planetary Computer keeps it — and an undecidable scene stops the run
+  (`data_engineering/preprocessing/radiometry.py`); reflectance clamped to ≥ 1e-4 before index computation,
   coverage-driven compositing (scenes added until ≥ 95 % of the grid is observed).
 * Sentinel-1 RTC: linear → dB, Lee speckle filter, Otsu threshold for water.
 * DEM: depression filling (priority flood), D8 flow accumulation, Euclidean HAND approximation.
