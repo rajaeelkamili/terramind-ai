@@ -83,7 +83,7 @@ export default function Flood() {
         <div style={{ marginTop: 8 }}><ProvenanceTag type={onModel ? 'model' : shown.origin} source={shown.source_datasets.join(', ')} /></div>
         {chapter === 'model' && <div className="faint" style={{ marginTop: 6 }}>{fr ? 'Cliquez un pixel pour l’inspecter.' : 'Click a pixel to inspect it.'}</div>}
       </>}
-      head={<PageHead kicker={<><i className="kchip" />{fr ? 'Inondation · étude de cas' : 'Flood · case study'}</>}
+      head={<PageHead photo={area.key.startsWith('iriqui') ? 'flood' : undefined /* the photo shows Lake Iriqui */} kicker={<><i className="kchip" />{fr ? 'Inondation · étude de cas' : 'Flood · case study'}</>}
         title={area.name}
         lede={<>{area.event}. {fr ? 'L’eau observée par satellite et l’estimation de susceptibilité du modèle sont montrées séparément. Aucune des deux n’est une prévision de crue.' : 'Satellite-observed water and the model’s susceptibility estimate are shown separately. Neither is a flood forecast.'}</>}
         question={mission.question}

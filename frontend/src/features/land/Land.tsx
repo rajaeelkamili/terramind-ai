@@ -41,7 +41,7 @@ export default function Land() {
         ? <><div className="sc-title"><span>{short(layer.title)}</span></div>
             <LegendScale palette={layer.legend.palette} vmin={layer.legend.vmin} vmax={layer.legend.vmax} units={layer.units} discrete={layer.legend.discrete} /></>
         : <><div className="sc-title">{a.area.name}</div><span className="faint">{fr ? 'Mosaïque Sentinel-2 sans nuages (EOX) — aucune couche d’analyse' : 'Sentinel-2 cloudless mosaic (EOX) — no analysis layer'}</span></>)}
-      head={<PageHead kicker={<><i className="kchip" />{fr ? 'Dégradation des terres' : 'Land degradation'}</>}
+      head={<PageHead photo="land" kicker={<><i className="kchip" />{fr ? 'Dégradation des terres' : 'Land degradation'}</>}
         title={fr ? <>Le vert <em>recule</em>-t-il&nbsp;?</> : <>Is the green <em>retreating</em>?</>}
         lede={fr ? 'Un printemps par an, vu par Sentinel-2, pixel par pixel : où la végétation s’est clairsemée, où elle a reverdi. Un signal à aller vérifier sur le terrain, pas un verdict.' : 'One spring a year, seen by Sentinel-2, pixel by pixel: where vegetation thinned, where it greened. A signal to check on the ground, not a verdict.'}
         question={mission.question} />}>
