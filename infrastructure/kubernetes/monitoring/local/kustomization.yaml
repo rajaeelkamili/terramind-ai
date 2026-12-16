@@ -2,5 +2,11 @@
 # The rules, data source and dashboard ConfigMaps are made from infrastructure/monitoring by devops/cluster.sh.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: monitoring
 resources: [prometheus.yaml, grafana.yaml]
+transformers:
+  # only where no namespace is set: the permission to list pods must stay in the application namespace
+  - |-
+    apiVersion: builtin
+    kind: NamespaceTransformer
+    metadata: { name: monitoring, namespace: monitoring }
+    unsetOnly: true
