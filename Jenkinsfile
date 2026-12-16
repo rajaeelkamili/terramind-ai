@@ -35,9 +35,15 @@ pipeline {
     stage('Backend: lint & tests') {
       agent { dockerfile { dir 'infrastructure/docker'; filename 'ci-python.Dockerfile'; reuseNode true; args '-e HOME=/tmp' } }
       steps {
+        // retry() covers downloads only, here and below: a failing test or scan still fails the build at once
+        retry(3) {
+          sh '''
+            python -m venv /tmp/venv && . /tmp/venv/bin/activate
+            pip install -q -r backend/requirements.txt -r backend/requirements-dev.txt
+          '''
+        }
         sh '''
-          python -m venv /tmp/venv && . /tmp/venv/bin/activate
-          pip install -q -r backend/requirements.txt -r backend/requirements-dev.txt
+          . /tmp/venv/bin/activate
           ruff check .
           pytest -q --cov=backend/app --cov=ai_engine --cov=data_engineering \
                  --cov-report=xml:coverage.xml --junitxml=pytest.xml
@@ -50,7 +56,8 @@ pipeline {
       agent { docker { image 'node:24-alpine'; reuseNode true; args '-e HOME=/tmp' } }
       steps {
         dir('frontend') {
-          sh 'npm ci && npm run lint && npx tsc -b && npx vitest run && npm run build'
+          retry(3) { sh 'npm ci' }
+          sh 'npm run lint && npx tsc -b && npx vitest run && npm run build'
         }
       }
     }
@@ -71,7 +78,10 @@ pipeline {
       parallel {
         stage('Python dependencies') {
           agent { docker { image 'python:3.12-slim'; reuseNode true; args '-e HOME=/tmp' } }
-          steps { sh 'pip install -q pip-audit && /tmp/.local/bin/pip-audit -r backend/requirements.txt' }
+          steps {
+            retry(3) { sh 'pip install -q pip-audit' }
+            sh '/tmp/.local/bin/pip-audit -r backend/requirements.txt'
+          }
         }
         stage('npm dependencies') {
           agent { docker { image 'node:24-alpine'; reuseNode true; args '-e HOME=/tmp' } }
@@ -86,10 +96,12 @@ pipeline {
 
     stage('Docker images') {
       steps {
-        sh '''
-          docker build -f infrastructure/docker/backend.Dockerfile  -t terramind/backend:${IMAGE_TAG}  .
-          docker build -f infrastructure/docker/frontend.Dockerfile -t terramind/frontend:${IMAGE_TAG} .
-        '''
+        retry(2) {
+          sh '''
+            docker build -f infrastructure/docker/backend.Dockerfile  -t terramind/backend:${IMAGE_TAG}  .
+            docker build -f infrastructure/docker/frontend.Dockerfile -t terramind/frontend:${IMAGE_TAG} .
+          '''
+        }
       }
     }
 
@@ -110,9 +122,9 @@ pipeline {
           sh '''
             mkdir -p "$TF_PLUGIN_CACHE_DIR"
             terraform fmt -check -recursive
-            terraform init -backend=false -input=false
-            terraform validate
           '''
+          retry(3) { sh 'terraform init -backend=false -input=false' }
+          sh 'terraform validate'
         }
       }
     }
