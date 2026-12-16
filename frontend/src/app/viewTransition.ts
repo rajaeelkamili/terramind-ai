@@ -29,6 +29,9 @@ export function usePageTransitions(navigate: NavigateFunction) {
       if (url.origin !== location.origin) return
       if (url.pathname === location.pathname) return // same page (anchors, search changes): no page transition
       e.preventDefault()
+      // a link built on a hazard photo (home cards) hands it over: it grows into the photo that opens the page
+      const photo = a.querySelector<HTMLElement>('[data-vt-photo]')
+      if (photo) photo.style.setProperty('view-transition-name', 'hazard-photo')
       const to = url.pathname + url.search + url.hash
       const ready = Promise.race([preloadPage(url.pathname), new Promise((r) => setTimeout(r, PRELOAD_CAP_MS))])
       const committed = () => new Promise<void>((resolve) => {

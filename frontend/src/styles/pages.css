@@ -223,7 +223,6 @@
 
 /* ============================================================== four doors */
 .doors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; padding: 56px clamp(16px, 4vw, 48px) 64px; background: var(--plaster); }
-@property --cut { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
 .door {
   --i: 0; --cut: 100%; position: relative; isolation: isolate; display: flex; align-items: flex-end; min-height: 500px; overflow: hidden;
   border-radius: 18px; background: var(--ink); color: #fff; text-decoration: none; box-shadow: 0 10px 30px -12px rgb(40 25 15 / 45%);
@@ -235,13 +234,6 @@
 .door.seen:not(.held):focus-visible { --cut: 50%; }
 @keyframes door-in { from { opacity: 0; transform: translateY(24px); } }
 .door:hover, .door:focus-visible { transform: translateY(-6px); box-shadow: 0 26px 50px -18px rgb(40 25 15 / 60%); }
-.door-photo { position: absolute; inset: 0; z-index: -3; overflow: hidden; }
-.door-before { z-index: -2; clip-path: inset(0 calc(100% - var(--cut)) 0 0); }
-.door-photo img { width: 100%; height: 100%; display: block; object-fit: cover; transform-origin: 50% 35%; animation: drift 26s ease-in-out infinite alternate; }
-@keyframes drift { from { transform: scale(1.01); } to { transform: scale(1.12); } }
-.door-date { position: absolute; top: 14px; left: 14px; padding: 6px 10px; border-radius: 999px; font: 600 11px/1 var(--mono); white-space: nowrap; color: #fff; background: rgb(20 14 10 / 62%); }
-.door-date.after { left: auto; right: 14px; }
-.door-line { position: absolute; z-index: -1; top: 0; bottom: 0; left: var(--cut); width: 2px; margin-left: -2px; background: #fff; box-shadow: 0 0 14px rgb(0 0 0 / 45%); }
 .door-body { position: relative; width: 100%; padding: 110px 20px 20px; display: grid; gap: 8px; background: linear-gradient(to top, rgb(18 12 8 / 92%), rgb(18 12 8 / 80%) 52%, rgb(18 12 8 / 0%)); }
 .door-name { justify-self: start; font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.1em; padding: 6px 10px; border-radius: 999px; background: var(--hz-wash); color: var(--hz); }
 .door h2 { font: 760 24px/1.08 var(--serif); letter-spacing: -0.02em; margin: 4px 0 0; text-wrap: balance; color: #fff; }
@@ -263,7 +255,7 @@
   .door { min-height: 440px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-copy, .door, .door-photo img, .hero-kicker svg { animation: none !important; }
+  .hero-copy, .door, .hero-kicker svg { animation: none !important; }
   .door { transition: none; }
   .door:hover, .door:focus-visible { transform: none; }
 }

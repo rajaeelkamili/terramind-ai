@@ -51,6 +51,10 @@ one tone curve (`scripts/home_imagery.py`, files in `frontend/public/home/`). A 
 card comes into view; the mouse moves it, keyboard focus opens it halfway. Dates and place are always shown, because the
 photos illustrate and the figures come from the data. Reduced motion: later photo, still.
 
+**Hazard pages open on the same photos** (`components/kit/HazardPhoto.tsx`, `PageHead photo=`), title over them. The
+curtain is a range input: mouse, touch and arrow keys. A click on a home card grows its photo into the page's opening
+(shared `view-transition-name: hazard-photo`). Flood shows it only for the Iriqui study area, the place photographed.
+
 ## Principles
 - **Lime plaster, bitumen ink, one earth pigment per hazard.** Paper #f2eee8, ink #2a2420. Flood = deep oued blue,
   fire = burnt clay, drought = ochre, land = argan olive. AI explanations alone use indigo. There is no alert red and

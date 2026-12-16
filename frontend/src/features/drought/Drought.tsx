@@ -62,7 +62,7 @@ export default function Drought() {
       </>}
       mapCaption={<><div className="sc-title"><span>{indLabel} · <span className="mono">{tl.month?.slice(0, 7) ?? '—'}</span></span><Seg size="sm" label={fr ? 'Indicateur' : 'Indicator'} value={ind} onChange={setInd} options={[['spi3', 'SPI-3'], ['spi12', 'SPI-12']]} /></div>
         <Legend ramp={DIVERGING_RAMP} lo={fr ? '−2 sec' : '−2 dry'} mid="0" hi={fr ? '+2 humide' : '+2 wet'} origin="derived" /></>}
-      head={<PageHead kicker={<><i className="kchip" />{fr ? 'Sécheresse' : 'Drought'}</>}
+      head={<PageHead photo="drought" kicker={<><i className="kchip" />{fr ? 'Sécheresse' : 'Drought'}</>}
         title={fr ? <>Il manque de la pluie. <em>Où&nbsp;?</em></> : <>Rain is missing. <em>Where?</em></>}
         lede={fr ? 'Chaque région comparée à ses trente dernières années de pluie. En dessous de −1, il a plu nettement moins que d’habitude. C’est un thermomètre, pas une prévision.' : 'Each region compared with its last thirty years of rain. Below −1, it rained clearly less than usual. It is a thermometer, not a forecast.'}
         question={mission.question} />}>

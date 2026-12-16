@@ -9,6 +9,8 @@ import { useLocation, useNavigationType } from 'react-router-dom'
 import { useI18n } from '../../app/i18n'
 import { reducedMotion } from '../../app/motion'
 import { isOwnWrite } from '../../hooks/useUrlState'
+import type { Hazard } from '../../theme/tokens'
+import { HazardPhoto } from './HazardPhoto'
 
 export interface ChapterRef { id: string; label: string }
 
@@ -133,13 +135,19 @@ export function Chapter({ id, n, title, lede, children }: { id: string; n: strin
   )
 }
 
-/** Page header used at the top of a Stage column and of dossier pages. */
-export function PageHead({ kicker, title, lede, question, aside }: { kicker: ReactNode; title: ReactNode; lede?: ReactNode; question?: ReactNode; aside?: ReactNode }) {
-  return (
-    <div className="page-head">
+/** Page header used at the top of a Stage column and of dossier pages. With `photo`, the title lies over the hazard's
+ *  real satellite photos. */
+export function PageHead({ kicker, title, lede, question, aside, photo }: { kicker: ReactNode; title: ReactNode; lede?: ReactNode; question?: ReactNode; aside?: ReactNode; photo?: Hazard }) {
+  const top = (
+    <>
       <div className="ph-kicker">{kicker}</div>
       {/* names of places (a study area, a region) can be long: they step down a size rather than wrap to 3 lines */}
       <h1 className={clsx('ph-title', typeof title === 'string' && title.length > 26 && 'long')}>{title}</h1>
+    </>
+  )
+  return (
+    <div className="page-head">
+      {photo ? <HazardPhoto hz={photo}>{top}</HazardPhoto> : top}
       {lede && <p className="ph-lede">{lede}</p>}
       {question && <p className="ph-question"><span>?</span>{question}</p>}
       {aside && <div className="ph-aside">{aside}</div>}

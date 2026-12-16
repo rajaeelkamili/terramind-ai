@@ -67,7 +67,7 @@ export default function Fire() {
       map={<GeoMap overlays={overlays} bounds={bounds} padding={narrow ? 14 : 40} pitch={cols ? (narrow ? 40 : 55) : 0}
         onFeatureClick={(id, p) => { if (id === 'firms') { setPt(p); setChapter('now') } if (id === 'regions') setSel(p.region_id) }}
         tooltip={(id, p) => id === 'hex' ? <><div className="t-title">{fr ? `${p.count} détection${p.count > 1 ? 's' : ''}` : `${p.count} detection${p.count > 1 ? 's' : ''}`}</div><div className="t-row">{fr ? 'PRF max' : 'max FRP'} <b>{p.frp_max} MW</b></div><div className="t-row faint">{fr ? 'hexagone de 25 km, 7 jours' : '25 km hexagon, 7 days'}</div></> : id === 'regions' ? <><div className="t-title">{prettyRegion(p.region_id)}</div>{p.pct != null && <div className="t-row">HDW percentile <b>{fmt(p.pct, 0)}</b></div>}</> : id === 'firms' ? <><div className="t-title">{p.acq_date ?? 'FIRMS'}</div>{p.frp != null && <div className="t-row">FRP <b>{p.frp} MW</b></div>}</> : null} />}
-      head={<PageHead kicker={<><i className="kchip" />{fr ? 'Feux de forêt' : 'Wildfire'}</>}
+      head={<PageHead photo="fire" kicker={<><i className="kchip" />{fr ? 'Feux de forêt' : 'Wildfire'}</>}
         title={fr ? <>Le feu, <em>vu de l’espace</em></> : <>Fire, <em>seen from space</em></>}
         lede={fr ? 'Chaque point est une chaleur anormale repérée par satellite cette semaine — brûlis agricoles et usines compris. À côté : où l’air chaud, sec et venteux rend le feu plus facile.' : 'Every dot is unusual heat spotted from space this week — farm burning and factories included. Alongside: where hot, dry, windy air makes fire easier.'}
         question={mission.question} />}>

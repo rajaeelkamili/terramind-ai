@@ -42,6 +42,39 @@
 .chapter-lede { font-size: 16px; color: var(--ink-2); max-width: 60ch; margin: 12px 0 0; }
 .chapter-body { margin-top: 28px; display: grid; gap: 32px; }
 
+/* ============================================================== before / after satellite photos (HazardPhoto.tsx) */
+@property --cut { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
+.pair, .pair-layer { position: absolute; inset: 0; overflow: hidden; }
+.pair { z-index: -1; isolation: isolate; background: #1e1611; }
+.pair-before { clip-path: inset(0 calc(100% - var(--cut)) 0 0); }
+.pair-layer img { width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 35%; animation: drift 26s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: scale(1.01); } to { transform: scale(1.12); } }
+.pair-date { position: absolute; top: 14px; left: 14px; padding: 6px 10px; border-radius: 999px; font: 600 11px/1 var(--mono); white-space: nowrap; color: #fff; background: rgb(20 14 10 / 62%); }
+.pair-date.after { left: auto; right: 14px; }
+.pair-line { position: absolute; top: 0; bottom: 0; left: var(--cut); width: 2px; margin-left: -2px; background: #fff; box-shadow: 0 0 14px rgb(0 0 0 / 45%); }
+
+/* the opening of a hazard page: edge to edge in the text column */
+.ph-photo { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-end; min-height: clamp(360px, 48vh, 520px); margin: 0 -48px 10px; color: #fff; transition: --cut 1.8s cubic-bezier(.65, 0, .2, 1); }
+.ph-photo.held { transition: none; }
+.ph-photo .pair { view-transition-name: hazard-photo; }
+.stage-head:has(.ph-photo) { padding-top: 0; }
+.ph-over { position: relative; width: 100%; padding: 120px 48px 22px; display: grid; gap: 14px; background: linear-gradient(to top, rgb(18 12 8 / 88%), rgb(18 12 8 / 70%) 45%, rgb(18 12 8 / 0%)); }
+.ph-photo .ph-kicker { justify-self: start; padding: 7px 11px; border-radius: 999px; background: var(--hz-wash); color: var(--hz); font-weight: 700; }
+.ph-photo .ph-title { color: #fff; }
+.ph-photo .ph-title em { color: var(--hz-wash); background: none; padding: 0; }
+.ph-credit { margin: 0; font-size: 11.5px; color: rgb(255 255 255 / 82%); }
+/* the control is a real range input over the whole photo; its 44 px thumb overflows by half on each side so that its
+   centre always sits on the line. The visible grip is drawn apart. */
+.ph-photo input[type='range'] { position: absolute; inset: 0 -22px; width: calc(100% + 44px); height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; appearance: none; }
+.ph-photo input::-webkit-slider-thumb { appearance: none; width: 44px; height: 44px; }
+.ph-photo input::-moz-range-thumb { width: 44px; height: 44px; border: 0; }
+.ph-grip { position: absolute; top: 30%; left: clamp(22px, var(--cut), calc(100% - 22px)); width: 44px; height: 44px; margin: -22px 0 0 -23px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #231d1a; box-shadow: 0 4px 18px rgb(0 0 0 / 40%); pointer-events: none; }
+.ph-grip svg { width: 20px; height: 20px; stroke-width: 2; }
+.ph-photo input:focus-visible + .ph-grip { outline: 3px solid #fff; outline-offset: 3px; }
+@media (max-width: 1200px) { .ph-photo { margin: 0 -32px 10px; min-height: 400px; } .ph-over { padding: 130px 32px 22px; } }
+@media (max-width: 720px) { .ph-photo { margin: 0 -18px 8px; min-height: 340px; } .ph-over { padding: 110px 18px 18px; } }
+@media (prefers-reduced-motion: reduce) { .pair-layer img { animation: none; } .ph-photo { transition: none; } }
+
 /* ============================================================== page head */
 .page-head { display: grid; gap: 14px; }
 .ph-kicker { display: flex; align-items: center; gap: 10px; font: 400 11.5px/1 var(--mono); color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.07em; }
