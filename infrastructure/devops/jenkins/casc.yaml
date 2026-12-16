@@ -1,0 +1,54 @@
+# Jenkins Configuration as Code: user, SonarQube server, scanner, and the pipeline job.
+jenkins:
+  systemMessage: "TerraMind AI - local CI/CD. The pipeline is the Jenkinsfile of the repository."
+  numExecutors: 2
+  securityRealm:
+    local:
+      allowsSignup: false
+      users: [{ id: admin, password: "${JENKINS_ADMIN_PASSWORD}" }]
+  authorizationStrategy:
+    loggedInUsersCanDoAnything: { allowAnonymousRead: false }
+  globalNodeProperties:
+    - envVars:
+        env:
+          - { key: SONAR_ENABLED, value: "true" }
+          - { key: LOCAL_CLUSTER, value: "true" } # main is deployed to the kind cluster after a green build
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string: { scope: GLOBAL, id: sonar-token, description: SonarQube analysis token, secret: "${readFile:/shared/sonar-token}" }
+tool:
+  sonarRunnerInstallation:
+    installations:
+      - { name: sonar-scanner, home: /opt/sonar-scanner } # installed in the image
+unclassified:
+  location: { url: "http://localhost:8090/" }
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations: [{ name: sonarqube, serverUrl: "http://sonarqube:9000", credentialsId: sonar-token }]
+jobs:
+  - script: |
+      multibranchPipelineJob('terramind') {
+        displayName('TerraMind AI')
+        branchSources {
+          branchSource {
+            source {
+              git {
+                id('terramind')
+                remote(System.getenv('TERRAMIND_REPO_URL') ?: 'file:///repo')
+                credentialsId('github') // only needed for the GitHub URL: add it in Manage Jenkins > Credentials
+                traits {
+                  gitBranchDiscovery()
+                  headWildcardFilter { includes('main demo-* feat/devops*'); excludes('') }
+                }
+              }
+            }
+          }
+        }
+        factory { workflowBranchProjectFactory { scriptPath('Jenkinsfile') } }
+        configure { // look for new commits every 2 minutes (a PC cannot receive GitHub webhooks)
+          it / 'triggers' / 'com.cloudbees.hudson.plugins.folder.computed.PeriodicFolderTrigger' { spec('H/2 * * * *'); interval('120000') }
+        }
+        orphanedItemStrategy { discardOldItems { numToKeep(5) } }
+      }

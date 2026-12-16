@@ -1,0 +1,14 @@
+# One-node Kubernetes cluster in Docker. Images come from the local registry (see cluster.sh).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: terramind
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.cri.v1.images".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 8088, listenAddress: 127.0.0.1 } # the site
+      - { containerPort: 30030, hostPort: 3001, listenAddress: 127.0.0.1 } # Grafana
+      - { containerPort: 30090, hostPort: 9091, listenAddress: 127.0.0.1 } # Prometheus

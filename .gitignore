@@ -51,3 +51,4 @@ tfplan
 infrastructure/terraform/**/backend.hcl
 infrastructure/terraform/**/terraform.tfvars
 .release/
+infrastructure/devops/.env

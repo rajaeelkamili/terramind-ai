@@ -1,0 +1,71 @@
+# Local CI/CD tool chain: Jenkins, SonarQube and an image registry. With the kind cluster made by cluster.sh it plays,
+# on one PC and for free, the parts that EC2, ECR and EKS play in infrastructure/terraform/aws.
+#   sh infrastructure/devops/init-env.sh                                   # once: random passwords in a git-ignored .env
+#   docker compose -f infrastructure/devops/compose.yml up -d --build
+name: terramind-devops
+
+services:
+  sonarqube:
+    image: sonarqube:community
+    environment:
+      # sized for a 16 GB PC; the embedded database is for demonstration only
+      SONAR_WEB_JAVAOPTS: -Xmx384m -Xms128m
+      SONAR_CE_JAVAOPTS: -Xmx768m -Xms128m
+      SONAR_SEARCH_JAVAOPTS: -Xmx512m -Xms512m
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    volumes: [sonar-data:/opt/sonarqube/data, sonar-extensions:/opt/sonarqube/extensions]
+    ports: ["127.0.0.1:9100:9000"]
+    mem_limit: 2500m
+    healthcheck:
+      test: ["CMD-SHELL", "(wget -qO- http://localhost:9000/api/system/status || curl -fsS http://localhost:9000/api/system/status) | grep -q '\"UP\"'"]
+      interval: 15s
+      timeout: 10s
+      start_period: 120s
+      retries: 20
+
+  # One-off: replaces the default SonarQube password, then makes the analysis token Jenkins needs.
+  sonar-init:
+    image: curlimages/curl:8.16.0
+    user: "0"
+    depends_on: { sonarqube: { condition: service_healthy } }
+    environment: { SONAR_ADMIN_PASSWORD: "${SONAR_ADMIN_PASSWORD:?run infrastructure/devops/init-env.sh first}" }
+    volumes: [./sonar-init.sh:/sonar-init.sh:ro, shared:/shared]
+    entrypoint: ["sh", "/sonar-init.sh"]
+    restart: "no"
+
+  # Same role as Amazon ECR: Jenkins pushes here, the cluster pulls from here.
+  registry:
+    image: registry:2
+    container_name: terramind-registry
+    volumes: [registry:/var/lib/registry]
+    ports: ["127.0.0.1:5001:5000"]
+    restart: unless-stopped
+
+  jenkins:
+    build: ./jenkins
+    image: terramind/jenkins:local
+    container_name: terramind-jenkins
+    depends_on: { sonar-init: { condition: service_completed_successfully } }
+    environment:
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?run infrastructure/devops/init-env.sh first}
+      # the local repository by default; set an https GitHub URL (and the "github" credential) to build from GitHub
+      TERRAMIND_REPO_URL: ${TERRAMIND_REPO_URL:-file:///repo}
+      JAVA_OPTS: -Xmx640m -Djenkins.install.runSetupWizard=false -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true
+    # Building images and the kind cluster needs the Docker socket, i.e. full control of Docker: local use only,
+    # and the UI listens on 127.0.0.1.
+    group_add: ["0"]
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - shared:/shared:ro
+      - ../..:/repo:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports: ["127.0.0.1:8090:8080"]
+    mem_limit: 2800m # the SonarQube scanner runs in this container, next to Jenkins
+    restart: unless-stopped
+
+volumes:
+  sonar-data:
+  sonar-extensions:
+  shared:
+  registry:
+  jenkins-home:

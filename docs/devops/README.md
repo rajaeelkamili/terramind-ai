@@ -104,7 +104,31 @@ Monitoring: kube-prometheus-stack (Prometheus + Grafana) scraping the API and wo
 Cost warning: applying the Terraform creates billable AWS resources (EKS control plane, NAT gateway,
 RDS, EFS, EC2). Nothing in this repository applies it automatically.
 
-## 6. Production checklist
+## 6. The whole chain on one PC (no AWS account, no cost)
+
+`infrastructure/devops` runs the same pipeline locally. Each AWS part has a stand-in:
+
+| On AWS (Terraform, not created) | On the PC |
+|---|---|
+| Jenkins on EC2 | `terramind-jenkins` container, http://localhost:8090 |
+| SonarQube | container, http://localhost:9100 |
+| Amazon ECR | `terramind-registry` container, `localhost:5001` |
+| Amazon EKS | one-node Kubernetes cluster made by kind, site on http://localhost:8088 |
+| RDS PostgreSQL | PostGIS StatefulSet in the cluster |
+| kube-prometheus-stack | Prometheus http://localhost:9091 and Grafana http://localhost:3001 in the cluster |
+
+```bash
+sh infrastructure/devops/init-env.sh                                     # random passwords in infrastructure/devops/.env
+docker compose -f infrastructure/devops/compose.yml up -d --build
+docker exec terramind-jenkins sh /repo/infrastructure/devops/cluster.sh  # Git Bash: put MSYS_NO_PATHCONV=1 in front
+```
+
+Jenkins looks at the local repository every 2 minutes and builds new commits of `main`, `demo-*` and `feat/devops*`. A
+green build of `main` is pushed to the registry and rolled out; a failed rollout goes back to the previous version
+(`deploy.sh`). After the first deployment, `load-data.sh` copies the data of the PC into the cluster.
+Needs about 6 GB of memory for Docker and 10 GB of disk. Jenkins controls Docker through its socket: local use only.
+
+## 7. Production checklist
 
 * Set `TM_ENV=production`; the API refuses to start with the development secret key or default admin password.
 * Strong `TM_SECRET_KEY` (`python -c "import secrets; print(secrets.token_urlsafe(48))"`), restrict `TM_CORS_ORIGINS`.
