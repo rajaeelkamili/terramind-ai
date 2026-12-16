@@ -14,6 +14,29 @@ spec:
       restartPolicy: Never
       serviceAccountName: terramind-app
       securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      initContainers:
+        - name: wait-for-database # on a first deployment the database may still be downloading
+          image: terramind/backend
+          command:
+            - python
+            - -c
+            - |
+              import os, time
+              from sqlalchemy import create_engine
+              engine = create_engine(os.environ["TM_DATABASE_URL"])
+              for _ in range(100):
+                  try:
+                      engine.connect().close()
+                      raise SystemExit(0)
+                  except Exception as error:
+                      print("database not ready:", type(error).__name__, flush=True)
+                      time.sleep(5)
+              raise SystemExit("database unreachable")
+          envFrom: [{ configMapRef: { name: terramind-config } }, { secretRef: { name: terramind-secrets } }]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
       containers:
         - name: migrate
           image: terramind/backend

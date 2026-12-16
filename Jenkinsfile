@@ -21,6 +21,7 @@ pipeline {
     // downloads are kept between builds
     PIP_CACHE_DIR    = "${env.JENKINS_HOME}/.cache/pip"
     npm_config_cache = "${env.JENKINS_HOME}/.cache/npm"
+    TF_PLUGIN_CACHE_DIR = "${env.JENKINS_HOME}/.cache/terraform"
   }
 
   options {
@@ -107,7 +108,7 @@ pipeline {
       steps {
         dir('infrastructure/terraform/aws') { // needs no AWS account: checks the code, creates nothing
           sh '''
-            export TF_PLUGIN_CACHE_DIR="$JENKINS_HOME/.cache/terraform" && mkdir -p "$TF_PLUGIN_CACHE_DIR"
+            mkdir -p "$TF_PLUGIN_CACHE_DIR"
             terraform fmt -check -recursive
             terraform init -backend=false -input=false
             terraform validate
