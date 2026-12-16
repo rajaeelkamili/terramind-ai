@@ -16,6 +16,7 @@ services:
     volumes: [sonar-data:/opt/sonarqube/data, sonar-extensions:/opt/sonarqube/extensions]
     ports: ["127.0.0.1:9100:9000"]
     mem_limit: 2500m
+    restart: unless-stopped # comes back after a PC restart, like the other services
     healthcheck:
       test: ["CMD-SHELL", "(wget -qO- http://localhost:9000/api/system/status || curl -fsS http://localhost:9000/api/system/status) | grep -q '\"UP\"'"]
       interval: 15s
