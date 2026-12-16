@@ -1,4 +1,4 @@
-# TerraMind AI — Multimodal Environmental Risk Intelligence Platform (Morocco)
+# TerraMind AI — Multimodal Environmental Risk Intelligence Platform (MOROCCO)
 
 TerraMind AI combines satellite imagery, meteorological records, terrain/land-cover data and
 historical observations to monitor and study environmental risks in Morocco — **flood** (priority
