@@ -7,12 +7,11 @@ import { Link } from 'react-router-dom'
 import { useI18n } from '../../app/i18n'
 import { DIVERGING_RAMP, HEAT_RAMP, spiColor } from '../../charts/scales'
 import { Block, Chapter, Fact, Facts, Legend, PageHead, ProvenanceTag, Stage, StripesTimeline } from '../../components/kit'
-import { Scene } from '../../components/kit/Scene'
-import type { Hazard } from '../../theme/tokens'
 import { fmt, prettyRegion, useMission } from '../../components/ui'
 import { useDatasets, useDrought, useFire, useFirms, useFloodAreas, useFloodManifest, useFloodReport, useLand, useLayers, useRegionsGeo } from '../../hooks/useApi'
 import { useSpiTimeline } from '../../hooks/useSpiTimeline'
 import { useUrlChoice, useUrlValue } from '../../hooks/useUrlState'
+import { Door, type DoorData } from './Door'
 import { GeoMap, LegendScale, MOROCCO_BOUNDS, type GeoOverlay, type RasterOverlay, type Tour } from '../../maps/GeoMap'
 import { withValues } from '../../maps/regions'
 
@@ -113,7 +112,7 @@ export default function Overview() {
   const headline = driest && dryV !== null && dryV <= -1
     ? (fr ? <><span className="hl-place">{prettyRegion(driest[0])}</span> a soif.</> : <><span className="hl-place">{prettyRegion(driest[0])}</span> is thirsty.</>)
     : (fr ? <>Le Maroc, <span className="hl-place">vu d’en haut.</span></> : <>Morocco, <span className="hl-place">seen from above.</span></>)
-  const doors: { hz: Hazard; to: string; name: string; q: string; v: string; unit: string; note: string }[] = [
+  const doors: DoorData[] = [
     { hz: 'drought', to: '/drought', name: fr ? 'Pluie' : 'Rain', q: fr ? 'Où la pluie manque-t-elle ?' : 'Where is rain missing?', v: ranked.length ? `${nDry}/${ranked.length}` : '—', unit: fr ? 'régions en déficit' : 'regions in deficit', note: `SPI-3 · ${spiMonth ?? '—'}` },
     { hz: 'fire', to: '/fire', name: fr ? 'Feu' : 'Fire', q: fr ? 'Où l’air attise-t-il le feu ?' : 'Where does the air feed fire?', v: nFires !== undefined ? String(nFires) : '—', unit: fr ? 'points chauds, 7 jours' : 'hotspots, 7 days', note: 'NASA FIRMS' },
     { hz: 'flood', to: '/flood', name: fr ? 'Eau' : 'Water', q: fr ? 'Qu’a noyé la crue de 2024 ?' : 'What did the 2024 flood drown?', v: fmt(waterKm2, 0), unit: fr ? 'km² d’eau vus par satellite' : 'km² of water seen from space', note: 'Sentinel-2' },
@@ -151,18 +150,8 @@ export default function Overview() {
         </div>
       </section>
       <section className="doors" id="doors" aria-label={fr ? 'Les quatre risques' : 'The four hazards'}>
-        {doors.map((d, i) => (
-          <Link key={d.hz} to={d.to} className={`door hz-${d.hz}`} style={{ ['--i' as any]: i }}>
-            <Scene hazard={d.hz} />
-            <div className="door-body">
-              <span className="door-name">{d.name}</span>
-              <h2>{d.q}</h2>
-              <p className="door-v"><b>{d.v}</b> {d.unit}</p>
-              <span className="door-note mono">{d.note}</span>
-              <span className="door-go" aria-hidden><ArrowRight /></span>
-            </div>
-          </Link>
-        ))}
+        {doors.map((d, i) => <Door key={d.hz} {...d} index={i} />)}
+        <p className="doors-credit">{fr ? 'Vraies photos satellite du même lieu à deux dates, couleurs rehaussées à l’identique. Les chiffres viennent des données citées, pas des photos. Contient des données Copernicus Sentinel-2 modifiées (2017–2025).' : 'Real satellite photos of the same place on two dates, colours enhanced identically. Figures come from the cited data, not from the photos. Contains modified Copernicus Sentinel-2 data (2017–2025).'}</p>
       </section>
     </>
   )

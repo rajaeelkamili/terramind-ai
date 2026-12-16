@@ -15,7 +15,7 @@ alerts) and adds three moods:
 - **Command post** — the layer map is a night room: dark sheets, night survey map, a satellite feed of the latest
   FIRMS detections (clicking one flies to it), clearly labelled as a snapshot, not a live stream.
 - **Pop** — bright pastels per hazard (sky, coral, butter, mint), Bricolage Grotesque headlines with a marker
-  highlight, sticker-like cards with a hard ink shadow, pill buttons, flat SVG landscapes (`components/kit/Scene.tsx`).
+  highlight, sticker-like cards with a hard ink shadow, pill buttons, real satellite photos on the home cards.
 The opening flies over **3D relief** (MapLibre terrain on the AWS Terrain Tiles DEM, ×1.8 exaggeration, tilted
 camera: Rif → High Atlas → Drâa → Saharan south); the graticule is hidden on relief.
 All motion (camera tour, pulses, flames, waves) stops under `prefers-reduced-motion`; the tour then shows its
@@ -44,6 +44,12 @@ views.
 A/B comparison (`hooks/useUrlState.ts`, no dependency). Defaults are left out; unknown chapters, regions, layers or
 months fall back to the default view. Changes replace the history entry, so Back leaves the page instead of replaying
 the scroll. Hover, clicked points, layer opacity and manual pan/zoom are not kept.
+
+**Home cards.** Each hazard card is a real Sentinel-2 photo of one place at two dates (Al Massira 2017/2024, Rif
+wildfires 10/15 July 2022, Lake Iriqui Aug./Oct. 2024, Draa palm groves 2018/2025), no illustration. Both dates share
+one tone curve (`scripts/home_imagery.py`, files in `frontend/public/home/`). A curtain uncovers the later date when the
+card comes into view; the mouse moves it, keyboard focus opens it halfway. Dates and place are always shown, because the
+photos illustrate and the figures come from the data. Reduced motion: later photo, still.
 
 ## Principles
 - **Lime plaster, bitumen ink, one earth pigment per hazard.** Paper #f2eee8, ink #2a2420. Flood = deep oued blue,
