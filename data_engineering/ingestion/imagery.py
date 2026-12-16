@@ -11,8 +11,9 @@ from rasterio.enums import Resampling
 
 from ..connectors import EarthSearchConnector, PlanetaryComputerConnector, StacItem
 from ..connectors.base import ConnectorError
-from ..geospatial.raster import GridSpec, mosaic_first_valid, read_to_grid
+from ..geospatial.raster import GridSpec, mosaic_first_valid, read_to_grid, scene_low_percentile
 from ..preprocessing.optical import scl_valid_mask
+from ..preprocessing.radiometry import resolve_boa_offset
 
 log = logging.getLogger("terramind.ingestion")
 
@@ -38,17 +39,26 @@ def search_s2(bbox, datetime_range: str, max_cloud: float = 20.0, limit: int = 2
     return items
 
 
+def s2_scale_offset(item: StacItem, band: str = "blue") -> tuple[float, float]:
+    """Scale and offset to apply to the pixels of a scene, checked against the pixels themselves."""
+    scale, declared = item.scale_offset(band)
+    if scale == 1.0:  # catalogues without raster:bands → ESA L2A convention
+        scale, declared = 1e-4, (-0.1 if item.properties.get("s2:processing_baseline", "00") >= "04.00" else 0.0)
+    dark = scene_low_percentile(item.assets["blue"]) if declared else None
+    offset = resolve_boa_offset(item.id, declared, item.properties.get("earthsearch:boa_offset_applied"), dark)
+    log.info("%s: declared offset %s, blue p0.1 %s -> applied %s", item.id, declared, dark, offset)
+    return scale, offset
+
+
 def _read_s2_item(item: StacItem, bands: Iterable[str], grid: GridSpec) -> dict[str, np.ndarray] | None:
     try:
         scl = read_to_grid(item.assets["scl"], grid, resampling=Resampling.nearest)
         valid = scl_valid_mask(scl)
+        scale, offset = s2_scale_offset(item)  # ESA applies one offset to every reflectance band
         out = {}
         for b in bands:
-            scale, offset = item.scale_offset(b)
-            if scale == 1.0:  # catalogues without raster:bands → ESA L2A convention
-                scale, offset = 1e-4, (-0.1 if item.properties.get("s2:processing_baseline", "00") >= "04.00" else 0.0)
             arr = read_to_grid(item.assets[b], grid, scale=scale, offset=offset, nodata=0)
-            # Dark targets (water) can fall below the BOA offset → negative reflectance, which would flip
+            # Dark targets (water) can have a slightly negative reflectance once the offset is removed, which would flip
             # the sign of normalized-difference indices. Clamp to a physical floor.
             arr = np.where(np.isfinite(arr), np.maximum(arr, 1e-4), np.nan).astype("float32")
             arr[~valid] = np.nan

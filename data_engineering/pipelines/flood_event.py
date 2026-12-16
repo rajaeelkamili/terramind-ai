@@ -36,6 +36,7 @@ from ..geospatial.raster import GridSpec, grid_from_bbox, pixel_lonlat, read_to_
 from ..geospatial.terrain import drainage_features, slope_aspect
 from ..ingestion import imagery
 from ..preprocessing.optical import mndwi, ndvi, ndwi
+from ..preprocessing.radiometry import RadiometricOffsetError
 from ..preprocessing.sar import lee_filter, otsu_threshold, to_db, water_mask_from_db
 from ..provenance import Catalog, DatasetRecord, ProcessingStep, utcnow_iso
 from ..validation.geo import raster_quality
@@ -70,6 +71,8 @@ class StackBuilder:
         try:
             meta = fn() or {}
             self.steps[name] = {**meta, "status": "ok", "seconds": round(time.time() - t0, 1)}
+        except RadiometricOffsetError:  # wrong reflectances are worse than no result: stop
+            raise
         except Exception as exc:  # each step is optional; failures are recorded, never hidden
             log.exception("step %s failed", name)
             self.steps[name] = {"status": "failed", "error": str(exc)[:500], "seconds": round(time.time() - t0, 1)}

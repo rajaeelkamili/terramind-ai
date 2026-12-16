@@ -127,6 +127,18 @@ def read_to_grid(
     return out
 
 
+def scene_low_percentile(href: str, q: float = 0.1, max_size: int = 686) -> float:
+    """Low percentile of the non-zero raw values of a whole raster, read from its overviews (cheap)."""
+    path = f"/vsicurl/{href}" if href.startswith("http") else href
+    with rasterio.Env(**GDAL_ENV), rasterio.open(path) as src:
+        k = max(1, math.ceil(max(src.height, src.width) / max_size))
+        arr = src.read(1, out_shape=(max(1, src.height // k), max(1, src.width // k)))
+    arr = arr[arr > 0]
+    if arr.size == 0:
+        raise ValueError(f"no valid pixel in {href.split('?')[0]}")
+    return float(np.percentile(arr, q))
+
+
 def mosaic_first_valid(layers: list[np.ndarray]) -> np.ndarray:
     """Combine co-registered arrays, keeping the first finite value per pixel (order = priority)."""
     if not layers:

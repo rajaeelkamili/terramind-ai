@@ -29,7 +29,11 @@ class StacItem:
     asset_meta: dict[str, dict[str, Any]] | None = None  # raw asset dicts (raster:bands scale/offset, etc.)
 
     def scale_offset(self, key: str) -> tuple[float, float]:
-        """Radiometric scale/offset declared by the catalogue (falls back to identity)."""
+        """Radiometric scale/offset *declared* by the catalogue (falls back to identity).
+
+        The declared offset may already have been removed from the pixels: do not apply it to Sentinel-2
+        without :func:`data_engineering.preprocessing.radiometry.resolve_boa_offset`.
+        """
         bands = ((self.asset_meta or {}).get(key) or {}).get("raster:bands") or [{}]
         return float(bands[0].get("scale", 1.0)), float(bands[0].get("offset", 0.0))
 

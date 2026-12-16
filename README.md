@@ -61,8 +61,8 @@ SQLite and in-process jobs are used automatically when no database URL is config
 | Kubernetes overlays rendered + kubeconform strict schema check | pass (local 22/22, aws 21/21) — not deployed to a cluster |
 | Jenkins pipeline | written, not run — no Jenkins server |
 
-Main result: on the Lake Iriqui 2024 case study, early-fusion XGBoost reaches PR-AUC 0.986 under 5 km spatial
-block CV (prevalence 0.029), but topography alone reaches 0.982, the historical modality adds nothing, and
+Main result: on the Lake Iriqui 2024 case study, early-fusion XGBoost reaches PR-AUC 0.987 under 5 km spatial
+block CV (prevalence 0.029), but topography alone reaches 0.983, the historical modality adds nothing, and
 no advanced fusion strategy beat early fusion. See [docs/scientific_methodology](docs/scientific_methodology/README.md).
 
 ## Documentation

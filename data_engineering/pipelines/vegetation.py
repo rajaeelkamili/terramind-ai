@@ -12,6 +12,7 @@ from .. import data_dir
 from ..geospatial.raster import grid_from_bbox, write_cog
 from ..ingestion import imagery
 from ..preprocessing.optical import ndvi
+from ..preprocessing.radiometry import RadiometricOffsetError
 from ..provenance import Catalog, DatasetRecord, ProcessingStep, utcnow_iso
 from ..validation.geo import raster_quality
 from .study_areas import VEGETATION_AREAS
@@ -34,6 +35,8 @@ def run(area_key: str) -> dict:
             ndvi_by_year[y] = v
             meta[str(y)] = {**m, **raster_quality(v, (-1, 1))}
             log.info("NDVI %s: %d scenes", y, m["scenes_read"])
+        except RadiometricOffsetError:  # wrong reflectances are worse than no result: stop
+            raise
         except Exception as exc:
             meta[str(y)] = {"status": "failed", "error": str(exc)[:300]}
             log.warning("year %s failed: %s", y, exc)
