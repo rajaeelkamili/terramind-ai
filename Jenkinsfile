@@ -1,4 +1,6 @@
-// TerraMind AI — Jenkins pipeline (controller on AWS EC2, see infrastructure/terraform/aws/jenkins.tf).
+// TerraMind AI — Jenkins pipeline. Two controllers can run it:
+//  - local (infrastructure/devops): after a green build, main is deployed to the kind cluster on the same PC;
+//  - AWS EC2 (infrastructure/terraform/aws/jenkins.tf): ECR and EKS, as described below.
 // Every build: lint, tests, SonarQube, security scans, Docker images.
 // Push to ECR and deploy to EKS staging happen only on main, when DEPLOY_STAGING is ticked AND a person approves.
 // AWS access comes from the EC2 instance role — no AWS keys are stored in Jenkins.
@@ -8,6 +10,7 @@ pipeline {
 
   parameters {
     booleanParam(name: 'DEPLOY_STAGING', defaultValue: false, description: 'Push images to ECR and deploy to EKS staging (main only, asks for approval)')
+    booleanParam(name: 'DEPLOY_LOCAL', defaultValue: false, description: 'Deploy this branch to the local cluster (main is always deployed there)')
     booleanParam(name: 'TERRAFORM_PLAN', defaultValue: false, description: 'Run terraform plan (never apply) for infrastructure/terraform/aws')
   }
 
@@ -15,6 +18,9 @@ pipeline {
     AWS_REGION   = 'eu-west-3'
     CLUSTER_NAME = 'terramind-staging'
     IMAGE_TAG    = "${env.GIT_COMMIT ? env.GIT_COMMIT.take(12) : env.BUILD_NUMBER}"
+    // downloads are kept between builds
+    PIP_CACHE_DIR    = "${env.JENKINS_HOME}/.cache/pip"
+    npm_config_cache = "${env.JENKINS_HOME}/.cache/npm"
   }
 
   options {
@@ -26,7 +32,7 @@ pipeline {
 
   stages {
     stage('Backend: lint & tests') {
-      agent { docker { image 'python:3.12-slim'; reuseNode true; args '-e HOME=/tmp' } }
+      agent { dockerfile { dir 'infrastructure/docker'; filename 'ci-python.Dockerfile'; reuseNode true; args '-e HOME=/tmp' } }
       steps {
         sh '''
           python -m venv /tmp/venv && . /tmp/venv/bin/activate
@@ -54,9 +60,9 @@ pipeline {
       steps {
         script {
           def scanner = tool 'sonar-scanner'
-          withSonarQubeEnv('sonarqube') { sh "${scanner}/bin/sonar-scanner" }
+          // the scanner waits for the quality gate itself and fails the build when it is red: no webhook needed
+          withSonarQubeEnv('sonarqube') { sh "${scanner}/bin/sonar-scanner -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=600" }
         }
-        timeout(time: 10, unit: 'MINUTES') { waitForQualityGate abortPipeline: true }
       }
     }
 
@@ -64,14 +70,15 @@ pipeline {
       parallel {
         stage('Python dependencies') {
           agent { docker { image 'python:3.12-slim'; reuseNode true; args '-e HOME=/tmp' } }
-          steps { sh 'pip install -q pip-audit && pip-audit -r backend/requirements.txt' }
+          steps { sh 'pip install -q pip-audit && /tmp/.local/bin/pip-audit -r backend/requirements.txt' }
         }
         stage('npm dependencies') {
           agent { docker { image 'node:24-alpine'; reuseNode true; args '-e HOME=/tmp' } }
           steps { dir('frontend') { sh 'npm audit --omit=dev --audit-level=high' } }
         }
         stage('Secrets in repository') {
-          steps { sh 'docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --no-banner' }
+          agent { docker { image 'zricethezav/gitleaks:latest'; reuseNode true; args '--entrypoint= -e HOME=/tmp' } }
+          steps { sh 'git config --global --add safe.directory "*" && gitleaks detect --source . --no-banner' }
         }
       }
     }
@@ -89,9 +96,29 @@ pipeline {
       steps {
         sh '''
           kubectl kustomize infrastructure/kubernetes/overlays/local > /dev/null
+          kubectl kustomize infrastructure/kubernetes/overlays/kind  > /dev/null
           kubectl kustomize infrastructure/kubernetes/overlays/aws   > /dev/null
         '''
       }
+    }
+
+    stage('Terraform: format & validate') {
+      agent { docker { image 'hashicorp/terraform:1.13'; reuseNode true; args '--entrypoint= -e HOME=/tmp' } }
+      steps {
+        dir('infrastructure/terraform/aws') { // needs no AWS account: checks the code, creates nothing
+          sh '''
+            export TF_PLUGIN_CACHE_DIR="$JENKINS_HOME/.cache/terraform" && mkdir -p "$TF_PLUGIN_CACHE_DIR"
+            terraform fmt -check -recursive
+            terraform init -backend=false -input=false
+            terraform validate
+          '''
+        }
+      }
+    }
+
+    stage('Deploy to the local cluster') {
+      when { allOf { expression { return env.LOCAL_CLUSTER == 'true' }; anyOf { branch 'main'; expression { return params.DEPLOY_LOCAL } } } }
+      steps { sh 'sh infrastructure/devops/deploy.sh "$IMAGE_TAG"' }
     }
 
     stage('Terraform plan') {
