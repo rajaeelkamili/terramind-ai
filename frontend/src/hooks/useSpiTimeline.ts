@@ -34,7 +34,7 @@ export function useSpiTimeline(indicator: Indicator, enabled = true, linked?: [s
   const isPlaying = playing && enabled && !atEnd
   useEffect(() => {
     if (!isPlaying || q.isFetching || idx < 0) return
-    ;[1, 2, 3].forEach((k) => { const m = months[idx + 12 * k]; if (m) qc.prefetchQuery({ queryKey: ['ind-map', indicator, m], queryFn: () => api(url(m)) }) })
+    ;[1, 2, 3].forEach((k) => { const m = months[idx + 12 * k]; if (m) void qc.prefetchQuery({ queryKey: ['ind-map', indicator, m], queryFn: () => api(url(m)) }) })
     const id = window.setTimeout(() => setMonth(months[Math.min(months.length - 1, idx + 12)]), BASE_MS / speed)
     return () => clearTimeout(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps

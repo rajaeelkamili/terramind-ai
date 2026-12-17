@@ -23,7 +23,7 @@ export default function Temporal() {
   const [range, setRange] = useState<Range>('15y')
   const sections = [
     { id: 'rain', label: fr ? 'Précipitations' : 'Precipitation' },
-    { id: 'indices', label: fr ? 'Indices' : 'Indices' },
+    { id: 'indices', label: 'Indices' },
     { id: 'heat', label: fr ? 'Température et feu' : 'Heat and fire' },
   ]
 
@@ -47,7 +47,7 @@ export default function Temporal() {
       <Async q={d} what={fr ? 'les séries climatiques' : 'climate series'} h={360}>{(r) => {
         const s = (r.series ?? []).slice(-RANGES[range])
         const x = s.map((p) => p.month)
-        const annual = Object.entries(r.annual_precip_mm ?? {}).sort().slice(-30)
+        const annual = Object.entries(r.annual_precip_mm ?? {}).sort(([a], [b]) => a.localeCompare(b)).slice(-30)
         return (
           <>
             <Sec id="rain" title={fr ? 'Précipitations' : 'Precipitation'} note={fr ? 'mm par mois et totaux annuels' : 'mm per month and annual totals'}>

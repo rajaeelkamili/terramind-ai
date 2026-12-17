@@ -38,9 +38,10 @@ export function usePageTransitions(navigate: NavigateFunction) {
         const done = () => { onCommit = null; clearTimeout(timer); resolve() }
         const timer = setTimeout(done, COMMIT_CAP_MS)
         onCommit = (p) => { if (p === url.pathname) done() }
-        navigate(to)
+        void navigate(to)
       })
-      ready.catch(() => undefined).then(() => doc.startViewTransition!(committed))
+      const swap = () => { doc.startViewTransition!(committed) }
+      void ready.then(swap, swap) // a failed preload must not block the navigation
     }
     // capture phase: runs before React Router's own link handler, which then sees defaultPrevented and stands aside
     document.addEventListener('click', onClick, true)

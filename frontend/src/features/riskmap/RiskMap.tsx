@@ -160,7 +160,8 @@ export default function RiskMap() {
               <div key={l.id} className={clsx('lm-layer', active[l.id] && 'on')}>
                 <label className="lm-toggle">
                   <input type="checkbox" checked={!!active[l.id]} onChange={() => toggle(l)} />
-                  <span><b>{l.title}</b><span className="lm-meta"><ProvenanceTag type={l.origin} compact />{l.period && <span className="mono faint">{l.period}</span>}</span></span>
+                  <b>{l.title}</b>
+                  <span className="lm-meta"><ProvenanceTag type={l.origin} compact />{l.period && <span className="mono faint">{l.period}</span>}</span>
                 </label>
                 {active[l.id] && (
                   <div className="lm-more">

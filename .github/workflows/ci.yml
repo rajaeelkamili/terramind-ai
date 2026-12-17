@@ -71,7 +71,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npx tsc -b
-      - run: npx vitest run
+      - run: npx vitest run --coverage
+      - uses: actions/upload-artifact@v4
+        with: { name: frontend-coverage, path: frontend/coverage/lcov.info }
       - run: npm run build
 
   security:
@@ -101,13 +103,15 @@ jobs:
   sonarqube:
     name: SonarQube (only when configured)
     runs-on: ubuntu-latest
-    needs: [python]
+    needs: [python, frontend]
     if: ${{ vars.SONAR_ENABLED == 'true' }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: actions/download-artifact@v4
         with: { name: python-test-results }
+      - uses: actions/download-artifact@v4
+        with: { name: frontend-coverage, path: frontend/coverage }
       - uses: SonarSource/sonarqube-scan-action@v5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

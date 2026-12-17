@@ -44,7 +44,7 @@ export function Stage({ hazard, head, map, mapCaption, chapters, active, onActiv
       const line = window.innerHeight * 0.4
       let cur = els[0]
       // a chapter brought to its resting place (below the sticky map on phones) counts as reached, even under the line
-      const px = (v: string) => parseFloat(v) || 0
+      const px = (v: string) => Number.parseFloat(v) || 0
       const rest = px(getComputedStyle(document.documentElement).scrollPaddingTop) + px(getComputedStyle(els[0]).scrollMarginTop) + 2
       for (const el of els) if (el.getBoundingClientRect().top <= Math.max(line, rest)) cur = el
       // at the very bottom of the page the last chapter wins even if it is short

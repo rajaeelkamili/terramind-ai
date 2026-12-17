@@ -73,7 +73,7 @@ export default function Fire() {
         question={mission.question} />}>
 
       <Async q={f} what={fr ? 'les données feu' : 'fire data'} h={320}>{(data) => {
-        const byDay = Object.entries(data.firms.by_day).sort()
+        const byDay = Object.entries(data.firms.by_day).sort(([a], [b]) => a.localeCompare(b))
         const regs = Object.entries(data.regions).sort((a, b) => b[1].hdw_percentile_in_record - a[1].hdw_percentile_in_record)
         const top = regs[0]
         return (

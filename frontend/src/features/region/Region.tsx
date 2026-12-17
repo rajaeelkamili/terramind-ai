@@ -111,7 +111,7 @@ export default function Region() {
   return (
     <Stage active={chapter} onActive={setChapter} chapters={chapters} mapCaption={caption}
       map={<GeoMap overlays={overlays} bounds={regionBounds(geo.data, id)} padding={40}
-        onFeatureClick={(oid, p) => { if (oid === 'regions' && p.region_id && p.region_id !== id) navigate(`/region/${p.region_id}`) }}
+        onFeatureClick={(oid, p) => { if (oid === 'regions' && p.region_id && p.region_id !== id) void navigate(`/region/${p.region_id}`) }}
         tooltip={(oid, p) => oid === 'regions' ? <><div className="t-title">{prettyRegion(p.region_id)}</div>{p.spi3 != null && <div className="t-row">SPI-3 <b>{fmt(p.spi3, 2)}</b></div>}{p.region_id !== id && <div className="t-row faint">{fr ? 'Cliquer pour ouvrir sa fiche' : 'Click to open its page'}</div>}</> : oid === 'firms' ? <><div className="t-title">{p.acq_date ?? 'FIRMS'}</div>{p.frp != null && <div className="t-row">FRP <b>{p.frp} MW</b></div>}</> : oid.startsWith('study-') ? <div className="t-title">{p.name}</div> : null} />}
       head={<PageHead kicker={<>{fr ? 'Fiche région' : 'Region page'}</>}
         title={region ? name : '…'}
@@ -129,7 +129,7 @@ export default function Region() {
         lede={fr ? 'Le SPI compare la pluie récente à celle des mêmes mois sur trente ans : en dessous de −1, c’est sec.' : 'SPI compares recent rain with the same months over thirty years: below −1 is dry.'}>
         <Async q={dr} what={fr ? 'les données de pluie' : 'rain data'} h={260}>{(r) => {
           const s = (r.series ?? []).filter((p) => p.spi3 != null || p.spi12 != null).slice(-180)
-          const annual = Object.entries(r.annual_precip_mm ?? {}).sort()
+          const annual = Object.entries(r.annual_precip_mm ?? {}).sort(([a], [b]) => a.localeCompare(b))
           return (
             <>
               <Facts cols={3}>

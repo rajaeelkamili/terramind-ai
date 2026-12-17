@@ -108,7 +108,7 @@ export default function Flood() {
         <Block title={fr ? 'Acquisitions utilisées' : 'Acquisitions used'}>
           <dl className="kv">
             <dt>{fr ? 'Dates S2 après' : 'Post-event S2 dates'}</dt><dd>{steps.post_event_water?.dates?.join(', ') ?? '—'}</dd>
-            <dt>{fr ? 'Couverture après' : 'Post-event coverage'}</dt><dd>{fmt((steps.post_event_water?.coverage ?? NaN) * 100, 1)} %</dd>
+            <dt>{fr ? 'Couverture après' : 'Post-event coverage'}</dt><dd>{fmt((steps.post_event_water?.coverage ?? Number.NaN) * 100, 1)} %</dd>
             <dt>{fr ? 'Scènes S2 avant' : 'Pre-event S2 scenes'}</dt><dd>{steps.pre_event_satellite?.scenes_read ?? '—'}</dd>
             <dt>{fr ? 'Dates S1 après' : 'S1 post dates'}</dt><dd>{steps.sentinel1?.post?.dates?.join(', ') ?? '—'}</dd>
             <dt>{fr ? 'Seuil SAR' : 'SAR threshold'}</dt><dd>{fmt(steps.sentinel1?.post?.otsu_threshold_db, 1)} dB</dd>

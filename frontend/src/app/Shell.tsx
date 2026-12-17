@@ -65,9 +65,9 @@ function SearchSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
     return out.slice(0, 14)
   }, [q, regions.data, layers.data, datasets.data, t])
   if (!open) return null
-  const go = (to: string) => { nav(to); setQ(''); onClose() }
+  const go = (to: string) => { void nav(to); setQ(''); onClose() }
   return (
-    <div className="sheet-veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sheet-veil" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="search-sheet" role="dialog" aria-modal="true" aria-label={t('searchBtn')}>
         <label className="ss-field">
           <Search aria-hidden />
@@ -100,7 +100,7 @@ function IndexSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   useSheet(open, onClose, btn)
   if (!open) return null
   return (
-    <div className="sheet-veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sheet-veil" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <nav className="index-sheet" aria-label={t('index')}>
         <div className="is-head"><span>{t('index')}</span><button ref={btn} className="icon-btn" onClick={onClose} aria-label={t('close')}><X /></button></div>
         <div className="is-groups">

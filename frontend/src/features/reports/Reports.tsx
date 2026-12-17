@@ -71,7 +71,7 @@ function ReportForm({ onCreated, fr }: { onCreated: (id: number) => void; fr: bo
   const [id, setId] = useState('')
   const m = useMutation({
     mutationFn: (b: { scope: string; scope_id: string }) => post<Report>('/reports', b),
-    onSuccess: (r) => { qc.invalidateQueries({ queryKey: ['reports'] }); onCreated(r.id) },
+    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['reports'] }); onCreated(r.id) },
   })
   if (!user || user.role === 'viewer') return <div className="state"><h4>{fr ? 'Rôle analyste requis' : 'Analyst role required'}</h4><p>{fr ? 'Lire les rapports est public ; les créer demande un compte analyste.' : 'Reading reports is public; creating them needs an analyst account.'} <Link to="/settings">{fr ? 'Se connecter' : 'Sign in'} →</Link></p></div>
   const options = scope === 'region' ? (regions.data ?? []).map((r) => [r.id, r.name]) : (areas.data ?? []).map((a) => [a.key, a.name])

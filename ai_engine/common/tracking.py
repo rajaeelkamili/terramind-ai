@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import os
 import platform
 import re
@@ -85,7 +86,7 @@ def _flatten_metrics(prefix: str, value: Any, out: dict[str, float], depth: int 
     if isinstance(value, bool):
         return
     if isinstance(value, int | float):
-        if value == value:  # drop NaN
+        if not math.isnan(value):
             out[_metric_key(prefix)] = float(value)
     elif isinstance(value, dict) and depth < 4:
         for k, v in value.items():

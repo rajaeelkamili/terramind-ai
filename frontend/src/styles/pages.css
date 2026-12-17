@@ -174,7 +174,8 @@
 .lm-group p { font-size: 12.5px; margin: 0; }
 .lm-layer { border-top: 1px solid var(--rule); padding: 8px 0; }
 .lm-layer:first-of-type { border-top: 0; }
-.lm-toggle { display: grid; grid-template-columns: 16px 1fr; gap: 10px; align-items: start; cursor: pointer; font-size: 13px; }
+.lm-toggle { display: grid; grid-template-columns: 16px 1fr; gap: 0 10px; align-items: start; cursor: pointer; font-size: 13px; }
+.lm-toggle .lm-meta { grid-column: 2; }
 .lm-toggle input { margin-top: 2px; }
 .lm-toggle b { font-weight: 500; color: var(--ink-2); display: block; }
 .lm-layer.on .lm-toggle b { color: var(--ink); }

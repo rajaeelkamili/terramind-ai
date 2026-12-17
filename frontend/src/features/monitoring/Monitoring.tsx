@@ -30,7 +30,7 @@ export default function Monitoring() {
       question={mission.question} />}>
       <Async q={sys} what={fr ? 'l’état système' : 'system status'} h={300}>{(s) => (
         <>
-          <Sec id="now" title={fr ? 'État du service' : 'Service status'} note={`v${health.data?.version ?? '—'} · ${health.data?.env ?? '—'} · ${fr ? 'mode' : 'mode'} ${health.data?.data_mode ?? '—'}`}>
+          <Sec id="now" title={fr ? 'État du service' : 'Service status'} note={`v${health.data?.version ?? '—'} · ${health.data?.env ?? '—'} · mode ${health.data?.data_mode ?? '—'}`}>
             <Facts cols={4}>
               <Fact label="API" value={health.data?.status ?? '—'} note={ok ? (fr ? 'toutes vérifications passées' : 'all checks passed') : (fr ? 'voir les vérifications' : 'see checks')} />
               <Fact label={fr ? 'Disponibilité' : 'Uptime'} value={fmt(s.uptime_s / 3600, 1)} unit="h" note={s.database} />

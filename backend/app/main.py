@@ -54,9 +54,11 @@ async def lifespan(app: FastAPI):
     s.check_production_safety()
     _init_db()
     stop_watching = files.watch(_warm) if s.watch_files else None
-    yield
-    if stop_watching:
-        stop_watching()
+    try:
+        yield
+    finally:
+        if stop_watching:
+            stop_watching()
 
 
 def create_app() -> FastAPI:

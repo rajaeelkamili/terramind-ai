@@ -24,7 +24,7 @@ export default function DataSources() {
   const [origin, setOrigin] = useState<OriginFilter>('all')
   const list = useMemo(() => (datasets.data ?? []).filter((d) => (origin === 'all' || d.origin === origin) && `${d.id} ${d.name} ${d.source} ${d.domain}`.toLowerCase().includes(qtext.toLowerCase())), [datasets.data, qtext, origin])
   const sel = datasets.data?.find((d) => d.id === selId) ?? null
-  const sections = [{ id: 'catalogue', label: fr ? 'Catalogue' : 'Catalogue' }, { id: 'connectors', label: fr ? 'Connecteurs' : 'Connectors' }]
+  const sections = [{ id: 'catalogue', label: 'Catalogue' }, { id: 'connectors', label: fr ? 'Connecteurs' : 'Connectors' }]
 
   return (
     <Dossier sections={sections} head={<PageHead kicker={fr ? 'Catalogue · provenance' : 'Data catalogue · provenance'}
@@ -84,7 +84,7 @@ function DatasetDetail({ d, fr }: { d: Dataset; fr: boolean }) {
       <header><h3>{d.name}</h3><ProvenanceTag type={d.origin} source={d.domain} date={d.acquired_at} /></header>
       <dl className="kv">
         <dt>Source</dt><dd>{d.source_url ? <a href={d.source_url} target="_blank" rel="noreferrer">{d.source}</a> : d.source}</dd>
-        <dt>{fr ? 'Licence' : 'Licence'}</dt><dd>{d.license}</dd>
+        <dt>Licence</dt><dd>{d.license}</dd>
         <dt>{fr ? 'Acquis' : 'Acquired'}</dt><dd className="mono">{d.acquired_at.slice(0, 19).replace('T', ' ')}</dd>
         <dt>{fr ? 'Fenêtre observée' : 'Observation window'}</dt><dd className="mono">{d.observation_start?.slice(0, 10) ?? '—'} → {d.observation_end?.slice(0, 10) ?? '—'}</dd>
         <dt>{fr ? 'Résolution' : 'Resolution'}</dt><dd>{d.spatial_resolution}</dd>

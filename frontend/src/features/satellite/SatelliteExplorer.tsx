@@ -53,7 +53,7 @@ export default function SatelliteExplorer() {
           <div className="lt-controls">
             <LayerSelect label={fr ? 'Gauche / dessous' : 'Left / base'} value={left?.id ?? ''} onChange={setA} layers={rasters} />
             <LayerSelect label={fr ? 'Droite / dessus' : 'Right / top'} value={right?.id ?? ''} onChange={setB} layers={rasters} />
-            <Seg label={fr ? 'Mode' : 'Mode'} value={mode} onChange={setMode} options={[['side', fr ? 'Côte à côte' : 'Side by side'], ['fade', fr ? 'Fondu' : 'Cross-fade']]} />
+            <Seg label="Mode" value={mode} onChange={setMode} options={[['side', fr ? 'Côte à côte' : 'Side by side'], ['fade', fr ? 'Fondu' : 'Cross-fade']]} />
             <Seg label={fr ? 'Fond de carte' : 'Basemap'} value={basemap} onChange={setBasemap} options={(['satellite', 'relief'] as Basemap[]).map((x) => [x, BASEMAP_LABEL[x]] as const)} />
           </div>
           {!sameArea && <Callout kind="warning">{fr ? 'Les deux couches couvrent des zones différentes ; la carte de droite est cadrée sur sa propre emprise.' : 'The two layers cover different study areas; the right map is framed on its own extent.'}</Callout>}

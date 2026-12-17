@@ -22,7 +22,7 @@ export function rampColor(ramp: readonly (readonly [number, string])[], t: numbe
     if (x <= ramp[i][0]) {
       const [p0, c0] = ramp[i - 1], [p1, c1] = ramp[i]
       const k = (x - p0) / (p1 - p0 || 1)
-      const a = [1, 3, 5].map((j) => parseInt(c0.slice(j, j + 2), 16)), b = [1, 3, 5].map((j) => parseInt(c1.slice(j, j + 2), 16))
+      const a = [1, 3, 5].map((j) => Number.parseInt(c0.slice(j, j + 2), 16)), b = [1, 3, 5].map((j) => Number.parseInt(c1.slice(j, j + 2), 16))
       return `#${a.map((v, j) => Math.round(v + (b[j] - v) * k).toString(16).padStart(2, '0')).join('')}`
     }
   }
