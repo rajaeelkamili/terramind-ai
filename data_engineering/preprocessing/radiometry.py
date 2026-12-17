@@ -31,7 +31,7 @@ def resolve_boa_offset(scene: str, declared: float, flag_removed: bool | None, d
     ``declared``: offset announced by the catalogue; ``flag_removed``: the archive's own statement, if any;
     ``dark_dn``: 0.1th percentile of the scene's non-zero blue DN (only needed when ``declared`` is not 0).
     """
-    if declared == 0.0:  # baseline < 04.00: there never was an offset
+    if not declared:  # baseline < 04.00: there never was an offset
         return 0.0
     if dark_dn is None:
         raise RadiometricOffsetError(f"{scene}: offset {declared} declared but no pixel statistic to check it")

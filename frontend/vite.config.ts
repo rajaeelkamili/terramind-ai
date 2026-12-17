@@ -21,5 +21,7 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.{ts,tsx}'],
     css: false,
+    // only with --coverage; paths in the report start at the repository root, where SonarQube reads it
+    coverage: { provider: 'v8', include: ['src/**/*.{ts,tsx}'], reporter: ['text-summary', ['lcov', { projectRoot: '..' }]] },
   },
 })

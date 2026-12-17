@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 
@@ -42,7 +43,7 @@ def search_s2(bbox, datetime_range: str, max_cloud: float = 20.0, limit: int = 2
 def s2_scale_offset(item: StacItem, band: str = "blue") -> tuple[float, float]:
     """Scale and offset to apply to the pixels of a scene, checked against the pixels themselves."""
     scale, declared = item.scale_offset(band)
-    if scale == 1.0:  # catalogues without raster:bands → ESA L2A convention
+    if math.isclose(scale, 1.0):  # catalogues without raster:bands → ESA L2A convention
         scale, declared = 1e-4, (-0.1 if item.properties.get("s2:processing_baseline", "00") >= "04.00" else 0.0)
     dark = scene_low_percentile(item.assets["blue"]) if declared else None
     offset = resolve_boa_offset(item.id, declared, item.properties.get("earthsearch:boa_offset_applied"), dark)

@@ -124,7 +124,7 @@ export function GeoMap({
     m.on('load', () => {
       m.addImage('atlas-hatch', patternImage('hatch'))
       m.addImage('atlas-dots', patternImage('dots'))
-      ;(m.getSource('graticule') as maplibregl.GeoJSONSource).setData(GRATICULE)
+      void (m.getSource('graticule') as maplibregl.GeoJSONSource).setData(GRATICULE)
       setReady(true); if (import.meta.env.DEV) { const w = window as any; w.__tmMap = m; (w.__tmMaps ??= []).push(m) } m.once('idle', () => setAcquiring(false))
     })
     let raf = 0
@@ -196,8 +196,8 @@ export function GeoMap({
     // spotlight: Morocco is plaster land set into a pale sea; neighbours recede under a sand veil; the national edge in ink
     const mask = spotlight(regionsGeo.data)
     if (mask) {
-      ;(m.getSource('mask') as maplibregl.GeoJSONSource).setData(mask)
-      ;(m.getSource('land') as maplibregl.GeoJSONSource).setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: (mask.geometry as GeoJSON.Polygon).coordinates.slice(1).map((r) => [r]) } } as any)
+      void (m.getSource('mask') as maplibregl.GeoJSONSource).setData(mask)
+      void (m.getSource('land') as maplibregl.GeoJSONSource).setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: (mask.geometry as GeoJSON.Polygon).coordinates.slice(1).map((r) => [r]) } } as any)
     }
   }, [basemap, ready, labels, regionsGeo.data])
 
@@ -271,7 +271,7 @@ export function GeoMap({
     overlays.forEach((o) => {
       const id = `ov-${o.id}`
       const src = m.getSource(id) as maplibregl.GeoJSONSource | undefined
-      if (src) src.setData(o.data)
+      if (src) void src.setData(o.data)
       else m.addSource(id, { type: 'geojson', data: o.data })
       const idp = o.idProperty ?? 'region_id'
       const opacity = (o.opacity ?? 0.6) * (o.origin === 'model' || o.origin === 'synthetic' ? OV.modelOpacity : 1)

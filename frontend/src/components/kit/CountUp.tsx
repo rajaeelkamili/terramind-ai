@@ -26,7 +26,10 @@ export function CountUp({ text, ms = 1100 }: { text: string; ms?: number }) {
       const e = 1 - Math.pow(1 - p, 4)
       if (p >= 1) { setShown(text); return }
       let s = (target * e).toFixed(dec)
-      if (grouped) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, sep)
+      if (grouped) {
+        const [int, frac] = s.split('.')
+        s = Number(int).toLocaleString('en-US').replaceAll(',', sep) + (frac ? `.${frac}` : '')
+      }
       setShown(m[1] + s)
       raf = requestAnimationFrame(frame)
     }

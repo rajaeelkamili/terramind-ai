@@ -57,7 +57,7 @@ pipeline {
       steps {
         dir('frontend') {
           retry(3) { sh 'npm ci' }
-          sh 'npm run lint && npx tsc -b && npx vitest run && npm run build'
+          sh 'npm run lint && npx tsc -b && npx vitest run --coverage && npm run build'
         }
       }
     }

@@ -122,9 +122,7 @@ def read_to_grid(
         ) as vrt:
             arr = vrt.read(band, masked=True)
     out = arr.astype("float32").filled(np.nan)
-    if scale != 1.0 or offset != 0.0:
-        out = out * scale + offset
-    return out
+    return out * scale + offset
 
 
 def scene_low_percentile(href: str, q: float = 0.1, max_size: int = 686) -> float:

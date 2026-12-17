@@ -20,7 +20,7 @@ export default function Settings() {
   const [password, setPassword] = useState('')
   const login = useMutation({
     mutationFn: () => post<Token>('/auth/login', { email, password }),
-    onSuccess: (t) => { auth.set(t.access_token); setPassword(''); qc.invalidateQueries() },
+    onSuccess: (t) => { auth.set(t.access_token); setPassword(''); void qc.invalidateQueries() },
   })
   const sections = [
     { id: 'account', label: fr ? 'Compte' : 'Account' },
@@ -34,7 +34,7 @@ export default function Settings() {
         {user ? (
           <div className="stack" style={{ maxWidth: 520 }}>
             <dl className="kv"><dt>{fr ? 'Nom' : 'Name'}</dt><dd>{user.full_name || '—'}</dd><dt>Email</dt><dd>{user.email}</dd><dt>{fr ? 'Rôle' : 'Role'}</dt><dd>{user.role}</dd></dl>
-            <button className="btn ghost" style={{ justifySelf: 'start', width: 'max-content' }} onClick={() => { auth.set(null); qc.invalidateQueries() }}><LogOut />{fr ? 'Se déconnecter' : 'Sign out'}</button>
+            <button className="btn ghost" style={{ justifySelf: 'start', width: 'max-content' }} onClick={() => { auth.set(null); void qc.invalidateQueries() }}><LogOut />{fr ? 'Se déconnecter' : 'Sign out'}</button>
           </div>
         ) : (
           <div className="two">

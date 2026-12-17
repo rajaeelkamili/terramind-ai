@@ -24,7 +24,7 @@ export function useUrlQuery(): [URLSearchParams, (patch: UrlPatch) => void] {
     for (const [k, v] of Object.entries(patch)) if (v === null) next.delete(k); else next.set(k, v)
     const q = next.toString()
     if (q === new URLSearchParams(window.location.search).toString()) return
-    navigate({ pathname: loc.pathname, search: q ? `?${q}` : '', hash: window.location.hash }, { replace: true, state: OWN_WRITE })
+    void navigate({ pathname: loc.pathname, search: q ? `?${q}` : '', hash: window.location.hash }, { replace: true, state: OWN_WRITE })
     refresh()
   }, [navigate, loc.pathname])
   return [new URLSearchParams(search), set]

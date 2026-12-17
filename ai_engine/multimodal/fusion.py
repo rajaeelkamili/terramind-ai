@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
@@ -58,7 +59,7 @@ class EarlyFusion:
     seed: int = 0
     model: object = None
 
-    name = "early"
+    name: ClassVar[str] = "early"
 
     def fit(self, X: Modal, y: np.ndarray):
         self.model = make_base(self.base, self.seed)
