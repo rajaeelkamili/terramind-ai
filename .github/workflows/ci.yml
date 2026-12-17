@@ -125,15 +125,16 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with: { terraform_version: "1.13.x" }
       - name: terraform fmt / init (no backend) / validate
-        working-directory: infrastructure/terraform/aws
         run: |
-          terraform fmt -check -recursive
-          terraform init -backend=false -input=false
-          terraform validate
+          for d in aws aws-demo; do
+            terraform -chdir=infrastructure/terraform/$d fmt -check -recursive
+            terraform -chdir=infrastructure/terraform/$d init -backend=false -input=false
+            terraform -chdir=infrastructure/terraform/$d validate
+          done
       - name: Render and schema-check Kustomize overlays
         run: |
           curl -fsSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
-          for o in local aws; do
+          for o in local aws aws-demo; do
             kubectl kustomize infrastructure/kubernetes/overlays/$o > /tmp/$o.yaml
             ./kubeconform -strict -summary -kubernetes-version 1.34.0 /tmp/$o.yaml
           done

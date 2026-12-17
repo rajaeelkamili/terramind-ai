@@ -11,6 +11,7 @@ pipeline {
   parameters {
     booleanParam(name: 'DEPLOY_STAGING', defaultValue: false, description: 'Push images to ECR and deploy to EKS staging (main only, asks for approval)')
     booleanParam(name: 'DEPLOY_LOCAL', defaultValue: false, description: 'Deploy this branch to the local cluster (main is always deployed there)')
+    booleanParam(name: 'DEPLOY_AWS_DEMO', defaultValue: false, description: 'Publish main on the small AWS server (docs/devops/aws-demo.md; asks for approval)')
     booleanParam(name: 'TERRAFORM_PLAN', defaultValue: false, description: 'Run terraform plan (never apply) for infrastructure/terraform/aws')
   }
 
@@ -111,6 +112,7 @@ pipeline {
           kubectl kustomize infrastructure/kubernetes/overlays/local > /dev/null
           kubectl kustomize infrastructure/kubernetes/overlays/kind  > /dev/null
           kubectl kustomize infrastructure/kubernetes/overlays/aws   > /dev/null
+          kubectl kustomize infrastructure/kubernetes/overlays/aws-demo > /dev/null
         '''
       }
     }
@@ -123,6 +125,11 @@ pipeline {
             mkdir -p "$TF_PLUGIN_CACHE_DIR"
             terraform fmt -check -recursive
           '''
+          retry(3) { sh 'terraform init -backend=false -input=false' }
+          sh 'terraform validate'
+        }
+        dir('infrastructure/terraform/aws-demo') {
+          sh 'terraform fmt -check -recursive'
           retry(3) { sh 'terraform init -backend=false -input=false' }
           sh 'terraform validate'
         }
@@ -147,6 +154,23 @@ pipeline {
           '''
           archiveArtifacts artifacts: 'tfplan', fingerprint: true
           // Apply is deliberately not automated: review the plan and apply by hand.
+        }
+      }
+    }
+
+    // The server is created by hand (aws-demo.sh up). Jenkins only publishes a release on it, with the key of the
+    // "terramind-demo-jenkins" user, stored in Jenkins as the username/password credential "aws-demo".
+    stage('Approve AWS demo') {
+      when { allOf { branch 'main'; expression { return params.DEPLOY_AWS_DEMO } } }
+      steps { timeout(time: 30, unit: 'MINUTES') { input message: "Deploy ${env.IMAGE_TAG} to the AWS demo server?", ok: 'Deploy' } }
+    }
+
+    stage('Deploy to the AWS demo server') {
+      when { beforeAgent true; allOf { branch 'main'; expression { return params.DEPLOY_AWS_DEMO } } }
+      agent { dockerfile { dir 'infrastructure/devops'; filename 'aws-tools.Dockerfile'; reuseNode true; args '-u root -e AWS_TOOLS=1 -v /var/run/docker.sock:/var/run/docker.sock' } }
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'aws-demo', usernameVariable: 'AWS_ACCESS_KEY_ID', passwordVariable: 'AWS_SECRET_ACCESS_KEY')]) {
+          sh 'sh infrastructure/devops/aws-demo.sh deploy "$IMAGE_TAG"'
         }
       }
     }

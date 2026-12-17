@@ -1,0 +1,27 @@
+#!/bin/bash
+# First start of the server: automatic stop, swap, then Kubernetes (k3s). The application comes later, with a release.
+set -euxo pipefail
+
+# Stops the server ${auto_stop_hours} h after every start. Installed first, so that a failure below cannot leave it running.
+cat > /etc/systemd/system/auto-stop.timer <<'UNIT'
+[Timer]
+OnBootSec=${auto_stop_hours}h
+Unit=auto-stop.service
+[Install]
+WantedBy=timers.target
+UNIT
+cat > /etc/systemd/system/auto-stop.service <<'UNIT'
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/shutdown -h now
+UNIT
+systemctl daemon-reload
+systemctl enable --now auto-stop.timer
+
+fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+curl -fsSL --retry 5 --retry-all-errors "https://raw.githubusercontent.com/k3s-io/k3s/${k3s_version}/install.sh" -o /root/install-k3s.sh
+INSTALL_K3S_VERSION="${k3s_version}" INSTALL_K3S_SKIP_SELINUX_RPM=true \
+  sh /root/install-k3s.sh server --disable traefik --secrets-encryption --write-kubeconfig-mode 600
+touch /var/lib/terramind-ready

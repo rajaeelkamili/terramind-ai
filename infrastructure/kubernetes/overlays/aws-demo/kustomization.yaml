@@ -1,0 +1,13 @@
+# One EC2 server running k3s (infrastructure/terraform/aws-demo): the local overlay in production mode, with the site
+# on port 80 of the server. aws-server.sh adds the release images on top of this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: terramind
+resources: [../local]
+patches:
+  - target: { kind: Service, name: frontend }
+    patch: |
+      - { op: add, path: /spec/type, value: LoadBalancer }
+  - target: { kind: ConfigMap, name: terramind-config }
+    patch: |
+      - { op: replace, path: /data/TM_ENV, value: production }

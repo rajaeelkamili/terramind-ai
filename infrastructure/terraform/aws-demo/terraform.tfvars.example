@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars (git-ignored). aws-demo.sh fills allowed_cidrs with your current address if you leave it out.
+# allowed_cidrs = ["203.0.113.7/32"]
+# alert_email   = "you@example.com"
