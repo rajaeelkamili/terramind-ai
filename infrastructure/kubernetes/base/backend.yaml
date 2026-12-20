@@ -69,9 +69,11 @@ spec:
           command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--app-dir", "backend"]
           ports: [{ containerPort: 8000, name: http }]
           envFrom: [{ configMapRef: { name: terramind-config } }, { secretRef: { name: terramind-secrets } }]
-          readinessProbe: { httpGet: { path: /api/v1/health, port: http }, periodSeconds: 10, timeoutSeconds: 5 }
-          livenessProbe: { httpGet: { path: /api/v1/health, port: http }, periodSeconds: 20, timeoutSeconds: 5, failureThreshold: 5 }
-          startupProbe: { httpGet: { path: /api/v1/health, port: http }, periodSeconds: 5, failureThreshold: 36 }
+          # Restart only when the process itself is stuck (/health/live needs no database).
+          # The full check, which queries the database, only pauses traffic while it is slow.
+          readinessProbe: { httpGet: { path: /api/v1/health, port: http }, periodSeconds: 10, timeoutSeconds: 10, failureThreshold: 3 }
+          livenessProbe: { httpGet: { path: /api/v1/health/live, port: http }, periodSeconds: 20, timeoutSeconds: 5, failureThreshold: 6 }
+          startupProbe: { httpGet: { path: /api/v1/health/live, port: http }, periodSeconds: 5, failureThreshold: 36 }
           resources:
             requests: { cpu: 250m, memory: 768Mi }
             limits: { memory: 2Gi }

@@ -59,6 +59,17 @@ def audit(db: Session, actor: str, action: str, target: str = "", details: dict 
 
 
 # ------------------------------------------------------------------ health
+@router.get("/health/live", tags=["system"])
+async def health_live() -> dict[str, str]:
+    """Liveness only: the process answers. No database, no thread pool.
+
+    Kubernetes restarts the API when this fails, so it must not depend on anything that can
+    be slow for a while (the database, Redis, a busy thread pool). `/health` stays the
+    readiness check: when it is slow, traffic pauses but the API is not restarted.
+    """
+    return {"status": "alive"}
+
+
 @router.get("/health", response_model=HealthOut, tags=["system"])
 def health(db: Session = Depends(get_db)):
     s = get_settings()

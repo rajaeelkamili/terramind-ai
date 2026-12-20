@@ -10,6 +10,25 @@ def test_health_and_openapi(client):
     assert any(p.startswith("/api/v1/flood") for p in spec["paths"])
 
 
+def test_liveness_needs_no_database(client):
+    from app.database.session import get_db
+
+    def broken():
+        raise RuntimeError("database down")
+
+    client.app.dependency_overrides[get_db] = broken
+    try:
+        assert client.get(f"{API}/health/live").json() == {"status": "alive"}
+        # the full check does use the database: with it cut, the request fails
+        try:
+            failed = client.get(f"{API}/health").status_code >= 500
+        except RuntimeError:
+            failed = True
+        assert failed
+    finally:
+        client.app.dependency_overrides.pop(get_db, None)
+
+
 def test_security_headers(client):
     r = client.get(f"{API}/health")
     assert r.headers.get("x-content-type-options") == "nosniff"
