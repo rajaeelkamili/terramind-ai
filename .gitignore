@@ -39,9 +39,6 @@ Thumbs.db
 .idea/
 .vscode/
 
-# local tooling
-.claude/
-
 # Terraform / deployment (state and filled-in config can contain secrets)
 .terraform/
 *.tfstate

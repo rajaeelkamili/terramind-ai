@@ -12,6 +12,7 @@ pipeline {
     booleanParam(name: 'DEPLOY_STAGING', defaultValue: false, description: 'Push images to ECR and deploy to EKS staging (main only, asks for approval)')
     booleanParam(name: 'DEPLOY_LOCAL', defaultValue: false, description: 'Deploy this branch to the local cluster (main is always deployed there)')
     booleanParam(name: 'DEPLOY_AWS_DEMO', defaultValue: false, description: 'Publish main on the small AWS server (docs/devops/aws-demo.md; asks for approval)')
+    choice(name: 'AWS_DEMO_KEY', choices: ['saved-on-this-pc', 'jenkins-credential'], description: 'AWS key for DEPLOY_AWS_DEMO: the one saved by aws-demo.sh login-lab (AWS Academy) or login, or the Jenkins credential "aws-demo"')
     booleanParam(name: 'TERRAFORM_PLAN', defaultValue: false, description: 'Run terraform plan (never apply) for infrastructure/terraform/aws')
   }
 
@@ -158,8 +159,10 @@ pipeline {
       }
     }
 
-    // The server is created by hand (aws-demo.sh up). Jenkins only publishes a release on it, with the key of the
-    // "terramind-demo-jenkins" user, stored in Jenkins as the username/password credential "aws-demo".
+    // The server is created by hand (aws-demo.sh up). Jenkins only publishes a release on it, with either
+    //  - the key saved on this PC by "aws-demo.sh login-lab" (AWS Academy) or "login": the Docker volume terramind-aws,
+    //    also used by the script. Nothing is stored in Jenkins. An AWS Academy key expires after a few hours.
+    //  - or the key of the "terramind-demo-jenkins" user (own account), stored as the username/password credential "aws-demo".
     stage('Approve AWS demo') {
       when { allOf { branch 'main'; expression { return params.DEPLOY_AWS_DEMO } } }
       steps { timeout(time: 30, unit: 'MINUTES') { input message: "Deploy ${env.IMAGE_TAG} to the AWS demo server?", ok: 'Deploy' } }
@@ -167,10 +170,16 @@ pipeline {
 
     stage('Deploy to the AWS demo server') {
       when { beforeAgent true; allOf { branch 'main'; expression { return params.DEPLOY_AWS_DEMO } } }
-      agent { dockerfile { dir 'infrastructure/devops'; filename 'aws-tools.Dockerfile'; reuseNode true; args '-u root -e AWS_TOOLS=1 -v /var/run/docker.sock:/var/run/docker.sock' } }
+      agent { dockerfile { dir 'infrastructure/devops'; filename 'aws-tools.Dockerfile'; reuseNode true; args '-u root -e AWS_TOOLS=1 -e HOME=/root -v terramind-aws:/root -v /var/run/docker.sock:/var/run/docker.sock' } }
       steps {
-        withCredentials([usernamePassword(credentialsId: 'aws-demo', usernameVariable: 'AWS_ACCESS_KEY_ID', passwordVariable: 'AWS_SECRET_ACCESS_KEY')]) {
-          sh 'AWS_REGION=eu-north-1 sh infrastructure/devops/aws-demo.sh deploy "$IMAGE_TAG"'
+        script {
+          if (params.AWS_DEMO_KEY == 'jenkins-credential') {
+            withCredentials([usernamePassword(credentialsId: 'aws-demo', usernameVariable: 'AWS_ACCESS_KEY_ID', passwordVariable: 'AWS_SECRET_ACCESS_KEY')]) {
+              sh 'AWS_REGION=eu-north-1 sh infrastructure/devops/aws-demo.sh deploy "$IMAGE_TAG"'
+            }
+          } else {
+            sh 'sh infrastructure/devops/aws-demo.sh deploy "$IMAGE_TAG"'
+          }
         }
       }
     }

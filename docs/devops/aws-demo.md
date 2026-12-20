@@ -45,8 +45,8 @@ Get-Clipboard | & "C:\Program Files\Git\bin\bash.exe" infrastructure/devops/aws-
 
 Le script reconnaît le lab : région `us-east-1`, serveur `t3.small` (2 Go, la plus grande taille permise), et
 le rôle `LabInstanceProfile` fourni par AWS, car un lab interdit de créer des rôles et des utilisateurs. Terraform gère alors
-6 ressources au lieu de 15 ; le script crée lui-même l'espace S3, dont le lab interdit de lire certains réglages. L'étape Jenkins vers AWS
-n'est pas disponible dans ce mode : elle demande une clé permanente.
+6 ressources au lieu de 15 ; le script crée lui-même l'espace S3, dont le lab interdit de lire certains réglages. Jenkins peut publier
+les versions avec la clé du lab (voir « Jenkins avec AWS »).
 
 Le module **Sandbox** du cours « AWS Academy Cloud Developing » convient aussi : EC2, ECR, S3 et Systems Manager y sont
 autorisés. **Tout y est effacé quand le minuteur arrive à zéro**, et dépasser le budget du lab le désactive.
@@ -96,11 +96,26 @@ quoi supprimer. Après `down`, vérifier dans la console EC2 qu'il ne reste aucu
 
 ## Jenkins avec AWS
 
+Le serveur se crée à la main (`up`). Jenkins publie ensuite chaque version de `main` dessus : images vers ECR, puis
+déploiement sur le serveur.
+
+**Avec AWS Academy.** Jenkins utilise la clé enregistrée sur le PC par `login-lab`, la même que le script : rien n'est
+stocké dans Jenkins. Elle expire après quelques heures : refaire `login-lab` avant chaque lancement.
+
+1. `login-lab`, `up`, puis `data` une fois (voir plus haut).
+2. Dans Jenkins, branche `main`, **Build with Parameters** : cocher **DEPLOY_AWS_DEMO**, laisser **AWS_DEMO_KEY** sur
+   `saved-on-this-pc`, lancer, puis cliquer sur **Deploy** quand Jenkins le demande.
+
+Cette étape n'a pas encore tourné sur un vrai lab : elle est à tester avant la soutenance.
+
+**Avec un compte personnel**, une clé limitée vaut mieux que la vôtre :
+
 1. Dans IAM, créer une clé pour l'utilisateur `terramind-demo-jenkins`, déjà créé par Terraform. Il peut seulement publier
    une version : il ne peut ni créer ni supprimer de serveur.
 2. Dans Jenkins, *Manage Jenkins > Credentials*, ajouter « Username with password », identifiant `aws-demo` : clé
    d'accès comme nom, clé secrète comme mot de passe.
-3. Lancer `main` avec **DEPLOY_AWS_DEMO** coché, puis cliquer sur **Deploy** quand Jenkins le demande.
+3. Lancer `main` avec **DEPLOY_AWS_DEMO** coché et **AWS_DEMO_KEY** sur `jenkins-credential`, puis cliquer sur **Deploy**
+   quand Jenkins le demande.
 
 ## Sécurité
 
