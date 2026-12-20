@@ -52,3 +52,19 @@ jobs:
         }
         orphanedItemStrategy { discardOldItems { numToKeep(5) } }
       }
+      // Publish main on the small AWS demo server without the full pipeline (images, approval, AWS)
+      pipelineJob('terramind-aws-release') {
+        displayName('TerraMind AI - publish on AWS')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { url(System.getenv('TERRAMIND_REPO_URL') ?: 'file:///repo'); credentials('github') }
+                branch('*/main')
+              }
+            }
+            scriptPath('infrastructure/devops/Jenkinsfile.aws-release')
+            lightweight(false)
+          }
+        }
+      }
