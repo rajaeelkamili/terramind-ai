@@ -106,7 +106,8 @@ stocké dans Jenkins. Elle expire après quelques heures : refaire `login-lab` a
 2. Dans Jenkins, branche `main`, **Build with Parameters** : cocher **DEPLOY_AWS_DEMO**, laisser **AWS_DEMO_KEY** sur
    `saved-on-this-pc`, lancer, puis cliquer sur **Deploy** quand Jenkins le demande.
 
-Cette étape n'a pas encore tourné sur un vrai lab : elle est à tester avant la soutenance.
+Le job court ci-dessous a publié sur un vrai lab le 20 décembre 2026. L'étape du pipeline complet utilise la même clé
+et la même commande, mais elle n'a pas encore tourné sur un lab : il lui faut environ 10 Go libres sur le disque.
 
 **Plus court**, pour une version de `main` qui a déjà passé le pipeline complet : le job **TerraMind AI - publish on
 AWS** reconstruit seulement les images (depuis le cache de Docker), demande l'accord, puis publie sur le serveur. Il ne
@@ -137,6 +138,7 @@ relance ni les tests, ni SonarQube, ni les analyses de sécurité.
 | Création sur un AWS simulé (Moto) | 15 ressources sur 15 |
 | **Vrai AWS**, lab AWS Academy, `us-east-1` | serveur, ECR et S3 créés ; images envoyées ; site, API, worker, PostGIS et Redis démarrés ; données chargées ; site ouvert dans un navigateur |
 | Même chose sur un serveur neuf, sans intervention | 8 minutes pour `up`, `deploy` et `data`, images déjà dans ECR |
+| **Jenkins vers AWS**, job court, lab AWS Academy, 20 décembre | réussi en 10 minutes : images reconstruites, accord donné, images envoyées dans ECR, application démarrée ; puis `data` ; site, API et contrôle `/health/live` à 200 |
 | Mémoire utilisée sur ce serveur de 2 Go | environ 0,9 Go au repos |
 | Arrêt et redémarrage du serveur simulé | réussis |
 | Suppression sur le simulateur | 14 sur 15 : Moto ne connaît pas une fonction nécessaire pour supprimer l'utilisateur Jenkins |
