@@ -18,10 +18,15 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now auto-stop.timer
 
-fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
 echo '/swapfile none swap sw 0 0' >> /etc/fstab
 
 curl -fsSL --retry 5 --retry-all-errors "https://raw.githubusercontent.com/k3s-io/k3s/${k3s_version}/install.sh" -o /root/install-k3s.sh
-INSTALL_K3S_VERSION="${k3s_version}" INSTALL_K3S_SKIP_SELINUX_RPM=true \
-  sh /root/install-k3s.sh server --disable traefik --secrets-encryption --write-kubeconfig-mode 600
+# The installer does not retry a failed download by itself
+for attempt in 1 2 3 4 5; do
+  INSTALL_K3S_VERSION="${k3s_version}" INSTALL_K3S_SKIP_SELINUX_RPM=true \
+    sh /root/install-k3s.sh server --disable traefik --secrets-encryption --write-kubeconfig-mode 600 && break
+  [ "$attempt" -lt 5 ] && sleep 10
+done
+systemctl is-active --quiet k3s
 touch /var/lib/terramind-ready

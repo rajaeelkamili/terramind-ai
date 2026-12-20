@@ -11,3 +11,14 @@ patches:
   - target: { kind: ConfigMap, name: terramind-config }
     patch: |
       - { op: replace, path: /data/TM_ENV, value: production }
+  # reserve less memory: everything has to fit on a 2 GB server (measured idle use: API 160 MB, worker 60, PostGIS 70)
+  - target: { kind: Deployment, name: "backend|worker" }
+    patch: |
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests/memory, value: 256Mi }
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests/cpu, value: 100m }
+  - target: { kind: StatefulSet, name: postgres }
+    patch: |
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests/memory, value: 128Mi }
+  - target: { kind: Job, name: migrate }
+    patch: |
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests/memory, value: 128Mi }

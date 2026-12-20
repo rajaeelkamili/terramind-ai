@@ -4,7 +4,9 @@ Une version réduite de TerraMind sur un compte AWS **Free plan** : un serveur E
 ECR, les versions et les données dans S3. L'architecture complète (EKS, RDS, EFS) reste décrite dans
 [`infrastructure/terraform/aws`](../../infrastructure/terraform/aws) ; les deux sont indépendantes.
 
-**État : testé sans compte AWS** (voir « Ce qui a été testé »). Rien n'a encore été créé chez Amazon.
+**État : déployé pour de vrai le 17 décembre 2026** dans un lab AWS Academy, avec les données (voir « Ce qui a été testé »).
+Un lab est temporaire : il faut refaire le déploiement à chaque session. Le mode compte personnel n'a été testé que sur
+un simulateur.
 
 ```
 PC ou Jenkins ── images ──▶ ECR ──┐
@@ -16,13 +18,38 @@ Terraform crée : serveur, ECR, S3, droits IAM, pare-feu (15 ressources)
 
 ## Rester gratuit
 
-- À la création du compte, choisir le plan **Free**. Ne jamais cliquer sur **Upgrade**.
+- S'inscrire avec **Sign up for AWS (new)**, par exemple avec Google. La version « advanced » exige une carte bancaire ;
+  la nouvelle n'en demande normalement pas. Si une carte est exigée, s'arrêter. Ne jamais cliquer sur **Upgrade**.
 - Ne pas activer **AWS Organizations** ni **Control Tower** : cela fait passer le compte en plan payant.
-- Le serveur `m7i-flex.large` est marqué « Free tier eligible ». Il consomme 0,112 $ de crédits par heure à Paris
-  (prix AWS du 17 décembre 2026), soit environ 0,90 $ pour 8 heures. Le disque, l'adresse publique et le stockage
+- Le serveur `m7i-flex.large` est marqué « Free tier eligible ». Il consomme 0,102 $ de crédits par heure à Stockholm
+  (prix AWS du 17 décembre 2026), soit environ 0,81 $ pour 8 heures. Le disque, l'adresse publique et le stockage
   s'ajoutent.
 - Il **s'arrête seul 8 heures après chaque démarrage**. Arrêté, il ne consomme plus que son disque et le stockage.
 - Après la soutenance : `down` supprime tout.
+
+## Avec AWS Academy (sans carte bancaire)
+
+Solution choisie par l'équipe, si l'établissement est membre. L'enseignant crée un cours « Learner Lab » et invite les
+étudiants. Pas de compte AWS à créer, donc l'étape 1 ci-dessous ne s'applique pas.
+
+1. Dans le lab : **Start Lab**, puis **AWS Details > AWS CLI > Show**, et copier le bloc.
+2. Coller le bloc dans le terminal (rien ne s'affiche), à refaire à chaque session, car la clé expire après quelques heures :
+```bash
+sh infrastructure/devops/aws-demo.sh login-lab
+```
+   Si le collage échoue, copier le bloc puis lancer, dans PowerShell :
+```powershell
+Get-Clipboard | & "C:\Program Files\Git\bin\bash.exe" infrastructure/devops/aws-demo.sh login-lab
+```
+3. Continuer à partir de `check`, puis `plan`, `up`, `deploy`, `data`.
+
+Le script reconnaît le lab : région `us-east-1`, serveur `t3.small` (2 Go, la plus grande taille permise), et
+le rôle `LabInstanceProfile` fourni par AWS, car un lab interdit de créer des rôles et des utilisateurs. Terraform gère alors
+6 ressources au lieu de 15 ; le script crée lui-même l'espace S3, dont le lab interdit de lire certains réglages. L'étape Jenkins vers AWS
+n'est pas disponible dans ce mode : elle demande une clé permanente.
+
+Le module **Sandbox** du cours « AWS Academy Cloud Developing » convient aussi : EC2, ECR, S3 et Systems Manager y sont
+autorisés. **Tout y est effacé quand le minuteur arrive à zéro**, et dépasser le budget du lab le désactive.
 
 ## Étapes
 
@@ -33,7 +60,8 @@ Docker Desktop doit être ouvert. Les commandes se lancent dans Git Bash, depuis
    2. Dans IAM, créer un utilisateur avec la politique `AdministratorAccess`, puis une clé d'accès pour lui (usage « CLI »).
       Ne jamais créer de clé pour le compte principal, ne jamais mettre la clé dans Git, un message ou une capture.
 
-**2. Se connecter.** Taper la clé, puis `eu-west-3` comme région. Elle reste dans un volume Docker du PC.
+**2. Se connecter.** Taper la clé, puis `eu-north-1` (Stockholm) comme région : c'est celle que la nouvelle inscription donne
+pour le Maroc. Elle reste dans un volume Docker du PC.
 ```bash
 sh infrastructure/devops/aws-demo.sh login
 sh infrastructure/devops/aws-demo.sh check     # compte, réseau par défaut, serveurs gratuits autorisés
@@ -77,7 +105,7 @@ quoi supprimer. Après `down`, vérifier dans la console EC2 qu'il ne reste aucu
 ## Sécurité
 
 - Pas de SSH : les commandes passent par Systems Manager. Seul le port 80 est ouvert, et seulement à votre adresse.
-- Le site n'a **pas de HTTPS** : ne pas s'y connecter avec un compte. C'est une démonstration, pas une production.
+- Chrome et Edge peuvent afficher une alerte avant d'ouvrir le site, car il n'a **pas de HTTPS** : ne pas s'y connecter avec un compte. C'est une démonstration, pas une production.
 - Si votre connexion change (université, partage du téléphone), relancer `up` pour autoriser la nouvelle adresse.
 - Les mots de passe de l'application sont tirés au hasard sur le serveur et n'en sortent pas.
 - Une version qui échoue est remplacée par la précédente, sauf la première, qui n'en a pas. Une migration de la base
@@ -88,6 +116,9 @@ quoi supprimer. Après `down`, vérifier dans la console EC2 qu'il ne reste aucu
 | Test | Résultat |
 |---|---|
 | Création sur un AWS simulé (Moto) | 15 ressources sur 15 |
+| **Vrai AWS**, lab AWS Academy, `us-east-1` | serveur, ECR et S3 créés ; images envoyées ; site, API, worker, PostGIS et Redis démarrés ; données chargées ; site ouvert dans un navigateur |
+| Même chose sur un serveur neuf, sans intervention | 8 minutes pour `up`, `deploy` et `data`, images déjà dans ECR |
+| Mémoire utilisée sur ce serveur de 2 Go | environ 0,9 Go au repos |
 | Arrêt et redémarrage du serveur simulé | réussis |
 | Suppression sur le simulateur | 14 sur 15 : Moto ne connaît pas une fonction nécessaire pour supprimer l'utilisateur Jenkins |
 | Ouverture à tout Internet (`0.0.0.0/0`) | refusée, comme prévu |
@@ -95,5 +126,7 @@ quoi supprimer. Après `down`, vérifier dans la console EC2 qu'il ne reste aucu
 | Version inexistante | retour à la version précédente, site resté disponible |
 | k3s dans la version prévue | site servi sur le port 80 |
 
-**Reste à vérifier sur un vrai compte :** le démarrage du serveur Amazon Linux, l'envoi des images vers ECR, les commandes
-par Systems Manager, les droits IAM, l'étape Jenkins, et les services que le plan Free autorise vraiment.
+Au premier démarrage réel, le téléchargement de k3s a échoué et l'installation a été terminée à la main. Le script réessaie
+maintenant jusqu'à 5 fois.
+
+**Reste à vérifier sur un compte personnel :** les droits IAM, l'étape Jenkins, et les services que le plan Free autorise.
