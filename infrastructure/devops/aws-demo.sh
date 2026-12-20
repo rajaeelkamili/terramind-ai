@@ -1,6 +1,7 @@
 #!/bin/sh
 # The small AWS demo, from the PC (Git Bash) or from Jenkins. Guide: docs/devops/aws-demo.md
 #   login    store your AWS key (you type it; it stays in a Docker volume on this PC)
+#   login-lab  the same for an AWS Academy lab: paste the block of "AWS Details > AWS CLI"
 #   check    who am I, and is the account ready?
 #   plan     show what would be created, create nothing
 #   up       create the server, registry and bucket (asks for confirmation)
@@ -16,18 +17,20 @@ CMD=${1:-help}
 
 # Outside the tools container: start it and run the same command inside
 if [ -z "${AWS_TOOLS:-}" ]; then
-  case "$CMD" in login | check | plan | up | deploy | data | status | stop | start | down) ;; *) sed -n '2,11p' "$0"; exit 0 ;; esac
+  case "$CMD" in login | login-lab | check | plan | up | deploy | data | status | stop | start | down) ;; *) sed -n '2,12p' "$0"; exit 0 ;; esac
   export MSYS_NO_PATHCONV=1
   docker image inspect terramind/aws-tools:local >/dev/null 2>&1 ||
     docker build -t terramind/aws-tools:local - < "$R/infrastructure/devops/aws-tools.Dockerfile"
   # shellcheck disable=SC2046
-  exec docker run --rm -i $([ -t 0 ] && echo -t) -e AWS_TOOLS=1 -e TF_VAR_allowed_cidrs -e "AWS_REGION=${AWS_REGION:-eu-west-3}" \
+  exec docker run --rm -i $([ -t 0 ] && echo -t) -e AWS_TOOLS=1 -e TF_VAR_allowed_cidrs -e AWS_REGION \
     -v "$(cd "$R" && (pwd -W 2>/dev/null || pwd)):/repo" -v terramind-aws:/root -v /var/run/docker.sock:/var/run/docker.sock \
     -w /repo terramind/aws-tools:local sh infrastructure/devops/aws-demo.sh "$CMD" "$@"
 fi
 
 NAME=terramind-demo
-export AWS_REGION="${AWS_REGION:-eu-west-3}" AWS_PAGER="" TF_DATA_DIR=/root/terraform
+# the region typed at login, unless AWS_REGION is set
+[ -n "${AWS_REGION:-}" ] || AWS_REGION=$(aws configure get region 2>/dev/null) || AWS_REGION=eu-north-1
+export AWS_REGION TF_VAR_region="$AWS_REGION" AWS_PAGER="" TF_DATA_DIR=/root/terraform
 TF="terraform -chdir=$R/infrastructure/terraform/aws-demo"
 
 server() { # id and state of the server
@@ -73,15 +76,44 @@ tf_init() {
     export TF_VAR_allowed_cidrs
   fi
 }
-[ "$CMD" = login ] || ACC=$(aws sts get-caller-identity --query Account --output text) || {
-  echo "Not connected to AWS: run 'aws-demo.sh login' first" >&2
-  exit 1
-}
+case "$CMD" in
+login*) ;;
+*)
+  ACC=$(aws sts get-caller-identity --query Account --output text) || {
+    echo "Not connected to AWS: run 'aws-demo.sh login' (or 'login-lab') first. A lab key expires after a few hours." >&2
+    exit 1
+  }
+  # AWS Academy: no IAM resource may be created, the lab provides the server's role
+  case "$(aws sts get-caller-identity --query Arn --output text)" in
+  *assumed-role/voclabs/*) export TF_VAR_existing_instance_profile=LabInstanceProfile TF_VAR_instance_type=t3.small ;;
+  esac
+  ;;
+esac
 
 case "$CMD" in
 login)
   echo "Type the key of your own IAM user, never the root account. Region: $AWS_REGION"
   aws configure
+  ;;
+login-lab)
+  echo "In the lab: Start Lab, then AWS Details > AWS CLI > Show. Paste the whole block here (nothing is displayed), then press Enter."
+  key="" secret="" token=""
+  [ ! -t 0 ] || stty -echo
+  while [ -z "$token" ] && IFS= read -r line; do
+    line=$(printf '%s' "$line" | tr -d '\r ')
+    case "$line" in
+    aws_access_key_id=*) key=${line#*=} ;;
+    aws_secret_access_key=*) secret=${line#*=} ;;
+    aws_session_token=*) token=${line#*=} ;;
+    esac
+  done
+  [ ! -t 0 ] || stty echo
+  [ -n "$key" ] && [ -n "$secret" ] && [ -n "$token" ] || { echo "The 3 lines were not found: nothing saved" >&2; exit 1; }
+  mkdir -p /root/.aws
+  umask 077
+  printf '[default]\naws_access_key_id=%s\naws_secret_access_key=%s\naws_session_token=%s\n' "$key" "$secret" "$token" > /root/.aws/credentials
+  aws configure set region us-east-1
+  aws sts get-caller-identity --query Arn --output text
   ;;
 check)
   echo "Account $ACC, region $AWS_REGION"
@@ -91,6 +123,9 @@ check)
 plan) tf_init; $TF plan -input=false ;;
 up)
   tf_init
+  if [ -n "${TF_VAR_existing_instance_profile:-}" ]; then # new buckets are private and encrypted by default
+    aws s3api head-bucket --bucket "$NAME-$ACC" >/dev/null 2>&1 || aws s3 mb "s3://$NAME-$ACC"
+  fi
   $TF apply
   echo "Kubernetes needs about 3 minutes to install. Then: aws-demo.sh deploy"
   ;;
@@ -142,6 +177,9 @@ start)
 down)
   tf_init
   $TF destroy
+  if [ -n "${TF_VAR_existing_instance_profile:-}" ] && aws s3api head-bucket --bucket "$NAME-$ACC" >/dev/null 2>&1; then
+    aws s3 rb --force "s3://$NAME-$ACC" >/dev/null && echo "Bucket removed"
+  fi
   ;;
-*) sed -n '2,11p' "$0"; exit 2 ;;
+*) sed -n '2,12p' "$0"; exit 2 ;;
 esac

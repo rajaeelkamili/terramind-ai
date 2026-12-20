@@ -7,5 +7,5 @@ output "registry" {
 }
 
 output "bucket" {
-  value = aws_s3_bucket.releases.bucket
+  value = local.bucket
 }

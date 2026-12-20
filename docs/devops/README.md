@@ -105,7 +105,7 @@ Cost warning: applying the Terraform creates billable AWS resources (EKS control
 RDS, EFS, EC2). Nothing in this repository applies it automatically.
 
 A much smaller version for an AWS Free plan account (one EC2 server with k3s, ECR, S3) is in
-`infrastructure/terraform/aws-demo`: see the guide, in French, [aws-demo.md](aws-demo.md). Tested on a simulator, not yet on AWS.
+`infrastructure/terraform/aws-demo`: see the guide, in French, [aws-demo.md](aws-demo.md). Deployed on real AWS in an AWS Academy lab.
 
 ## 6. The whole chain on one PC (no AWS account, no cost)
 

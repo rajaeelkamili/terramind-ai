@@ -1,16 +1,22 @@
 variable "region" {
   type    = string
-  default = "eu-west-3" # Paris
+  default = "eu-north-1" # Stockholm: the region AWS gives to new sign-ups from Morocco
 }
 
 variable "instance_type" {
-  description = "Server type. The default is marked 'Free tier eligible' by AWS; 4 GB of memory is the minimum."
+  description = "Server type. The default is marked 'Free tier eligible' by AWS; AWS Academy labs are limited to t3.small."
   type        = string
   default     = "m7i-flex.large"
   validation {
-    condition     = contains(["m7i-flex.large", "c7i-flex.large"], var.instance_type)
-    error_message = "Only m7i-flex.large (8 GB) and c7i-flex.large (4 GB): free-tier eligible, x86, and big enough."
+    condition     = contains(["m7i-flex.large", "c7i-flex.large", "t3.small"], var.instance_type)
+    error_message = "Use m7i-flex.large (8 GB) or c7i-flex.large (4 GB), free-tier eligible; t3.small (2 GB) is the largest size AWS Academy allows."
   }
+}
+
+variable "existing_instance_profile" {
+  description = "AWS Academy forbids creating IAM roles and users: give LabInstanceProfile, and no IAM resource is made."
+  type        = string
+  default     = ""
 }
 
 variable "allowed_cidrs" {

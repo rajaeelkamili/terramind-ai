@@ -170,7 +170,7 @@ pipeline {
       agent { dockerfile { dir 'infrastructure/devops'; filename 'aws-tools.Dockerfile'; reuseNode true; args '-u root -e AWS_TOOLS=1 -v /var/run/docker.sock:/var/run/docker.sock' } }
       steps {
         withCredentials([usernamePassword(credentialsId: 'aws-demo', usernameVariable: 'AWS_ACCESS_KEY_ID', passwordVariable: 'AWS_SECRET_ACCESS_KEY')]) {
-          sh 'sh infrastructure/devops/aws-demo.sh deploy "$IMAGE_TAG"'
+          sh 'AWS_REGION=eu-north-1 sh infrastructure/devops/aws-demo.sh deploy "$IMAGE_TAG"'
         }
       }
     }
