@@ -1,0 +1,46 @@
+// TerraMind AI — publish main on the small AWS demo server, without the full pipeline.
+// Jenkins job "terramind-aws-release" (infrastructure/devops/jenkins/casc.yaml).
+// The full pipeline (Jenkinsfile, DEPLOY_AWS_DEMO) runs tests, SonarQube and scans first; use this job only for a code
+// that already passed it, when time or disk space is short. The images are rebuilt from the Docker cache: when the
+// dependencies have not changed, only the code layers are redone.
+// AWS key: the one saved on this PC by "aws-demo.sh login-lab" (AWS Academy) or "login" (Docker volume terramind-aws).
+// The server must exist first: aws-demo.sh up.
+pipeline {
+  agent any
+
+  environment {
+    IMAGE_TAG = "${env.GIT_COMMIT ? env.GIT_COMMIT.take(12) : env.BUILD_NUMBER}"
+  }
+
+  options {
+    timestamps()
+    timeout(time: 60, unit: 'MINUTES')
+    buildDiscarder(logRotator(numToKeepStr: '10'))
+    disableConcurrentBuilds()
+  }
+
+  stages {
+    stage('Docker images') {
+      steps {
+        retry(2) {
+          sh '''
+            docker build -f infrastructure/docker/backend.Dockerfile  -t terramind/backend:${IMAGE_TAG}  .
+            docker build -f infrastructure/docker/frontend.Dockerfile -t terramind/frontend:${IMAGE_TAG} .
+          '''
+        }
+      }
+    }
+
+    stage('Approve AWS demo') {
+      steps { timeout(time: 30, unit: 'MINUTES') { input message: "Publish ${env.IMAGE_TAG} on the AWS demo server?", ok: 'Deploy' } }
+    }
+
+    stage('Deploy to the AWS demo server') {
+      agent { dockerfile { dir 'infrastructure/devops'; filename 'aws-tools.Dockerfile'; reuseNode true; args '-u root -e AWS_TOOLS=1 -e HOME=/root -v terramind-aws:/root -v /var/run/docker.sock:/var/run/docker.sock' } }
+      steps {
+        sh 'sh infrastructure/devops/aws-demo.sh deploy "$IMAGE_TAG"'
+        sh 'sh infrastructure/devops/aws-demo.sh status'
+      }
+    }
+  }
+}

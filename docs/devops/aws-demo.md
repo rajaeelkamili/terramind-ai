@@ -108,6 +108,10 @@ stocké dans Jenkins. Elle expire après quelques heures : refaire `login-lab` a
 
 Cette étape n'a pas encore tourné sur un vrai lab : elle est à tester avant la soutenance.
 
+**Plus court**, pour une version de `main` qui a déjà passé le pipeline complet : le job **TerraMind AI - publish on
+AWS** reconstruit seulement les images (depuis le cache de Docker), demande l'accord, puis publie sur le serveur. Il ne
+relance ni les tests, ni SonarQube, ni les analyses de sécurité.
+
 **Avec un compte personnel**, une clé limitée vaut mieux que la vôtre :
 
 1. Dans IAM, créer une clé pour l'utilisateur `terramind-demo-jenkins`, déjà créé par Terraform. Il peut seulement publier
