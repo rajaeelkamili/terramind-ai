@@ -3,7 +3,8 @@
 // The full pipeline (Jenkinsfile, DEPLOY_AWS_DEMO) runs tests, SonarQube and scans first; use this job only for a code
 // that already passed it, when time or disk space is short. The images are rebuilt from the Docker cache: when the
 // dependencies have not changed, only the code layers are redone.
-// AWS key: the one saved on this PC by "aws-demo.sh login-lab" (AWS Academy) or "login" (Docker volume terramind-aws).
+// On the PC, AWS key: the one saved on this PC by "aws-demo.sh login-lab" (AWS Academy) or "login" (Docker volume terramind-aws).
+// On the AWS Jenkins server (aws-demo.sh jenkins) there is no key: the role of the server is used.
 // The server must exist first: aws-demo.sh up.
 pipeline {
   agent any

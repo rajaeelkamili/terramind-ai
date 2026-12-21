@@ -113,6 +113,21 @@ et la même commande, mais elle n'a pas encore tourné sur un lab : il lui faut 
 AWS** reconstruit seulement les images (depuis le cache de Docker), demande l'accord, puis publie sur le serveur. Il ne
 relance ni les tests, ni SonarQube, ni les analyses de sécurité.
 
+**Jenkins installé sur AWS (lab AWS Academy).** Un second serveur `t3.small` peut publier à la place du PC. Il utilise le
+rôle du serveur (`LabInstanceProfile`), donc **aucune clé AWS n'est copiée**.
+```bash
+sh infrastructure/devops/aws-demo.sh jenkins            # après « up » ; demande d'écrire « yes »
+sh infrastructure/devops/aws-demo.sh jenkins-password   # utilisateur : admin
+```
+1. Ouvrir l'adresse affichée, `https://<adresse>:8443`. Le navigateur signale le certificat, car le serveur l'a fabriqué
+   lui-même. La page ne s'ouvre que depuis votre connexion.
+2. Lancer **TerraMind AI - publish on AWS**, puis cliquer sur **Deploy** quand Jenkins le demande.
+3. Après de nouveaux commits sur `main`, relancer `jenkins` : le code est envoyé par S3, sans jeton GitHub.
+
+Ce serveur n'a que 2 Go de mémoire : il construit et publie, mais les tests, SonarQube et les analyses de sécurité restent
+dans le Jenkins du PC. `down` le supprime avec le reste.
+**État : testé sur un AWS simulé, pas encore dans un vrai lab.**
+
 **Avec un compte personnel**, une clé limitée vaut mieux que la vôtre :
 
 1. Dans IAM, créer une clé pour l'utilisateur `terramind-demo-jenkins`, déjà créé par Terraform. Il peut seulement publier
@@ -124,7 +139,8 @@ relance ni les tests, ni SonarQube, ni les analyses de sécurité.
 
 ## Sécurité
 
-- Pas de SSH : les commandes passent par Systems Manager. Seul le port 80 est ouvert, et seulement à votre adresse.
+- Pas de SSH : les commandes passent par Systems Manager. Seul le port 80 est ouvert (et le port 8443 du serveur Jenkins,
+  s'il existe), et seulement à votre adresse.
 - Chrome et Edge peuvent afficher une alerte avant d'ouvrir le site, car il n'a **pas de HTTPS** : ne pas s'y connecter avec un compte. C'est une démonstration, pas une production.
 - Si votre connexion change (université, partage du téléphone), relancer `up` pour autoriser la nouvelle adresse.
 - Les mots de passe de l'application sont tirés au hasard sur le serveur et n'en sortent pas.
