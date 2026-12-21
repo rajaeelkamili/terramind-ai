@@ -7,6 +7,8 @@
 #   up       create the server, registry and bucket (asks for confirmation)
 #   deploy   [image tag] publish a release; default: the newest terramind/backend image of this PC
 #   data     send data/ and artifacts/ to the server
+#   jenkins  create a Jenkins server on AWS and send it main; run again to send newer commits (AWS Academy only)
+#   jenkins-password  show the password of that Jenkins (user: admin)
 #   status   address of the site, state of the server and of the cluster
 #   stop | start   pause or restart the server (a stopped server only costs its disk)
 #   down     delete everything on AWS (asks for confirmation)
@@ -17,7 +19,7 @@ CMD=${1:-help}
 
 # Outside the tools container: start it and run the same command inside
 if [ -z "${AWS_TOOLS:-}" ]; then
-  case "$CMD" in login | login-lab | check | plan | up | deploy | data | status | stop | start | down) ;; *) sed -n '2,12p' "$0"; exit 0 ;; esac
+  case "$CMD" in login | login-lab | check | plan | up | deploy | data | jenkins | jenkins-password | status | stop | start | down) ;; *) sed -n '2,14p' "$0"; exit 0 ;; esac
   export MSYS_NO_PATHCONV=1
   docker image inspect terramind/aws-tools:local >/dev/null 2>&1 ||
     docker build -t terramind/aws-tools:local - < "$R/infrastructure/devops/aws-tools.Dockerfile"
@@ -33,17 +35,17 @@ NAME=terramind-demo
 export AWS_REGION TF_VAR_region="$AWS_REGION" AWS_PAGER="" TF_DATA_DIR=/root/terraform
 TF="terraform -chdir=$R/infrastructure/terraform/aws-demo"
 
-server() { # id and state of the server
-  aws ec2 describe-instances --filters "Name=tag:Name,Values=$NAME" "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+server() { # id and state of the server $1
+  aws ec2 describe-instances --filters "Name=tag:Name,Values=$1" "Name=instance-state-name,Values=pending,running,stopping,stopped" \
     --query 'Reservations[0].Instances[0].[InstanceId,State.Name,PublicIpAddress]' --output text
 }
-set_server() {
+set_server() { # $1: name of the server, the site by default
   # shellcheck disable=SC2046
-  set -- $(server)
+  set -- $(server "${1:-$NAME}")
   ID=${1:-None} STATE=${2:-None} IP=${3:-None}
   [ "$ID" != None ] || { echo "No server on AWS yet: run 'aws-demo.sh up' first" >&2; exit 1; }
 }
-need_running() { set_server; [ "$STATE" = running ] || { echo "The server is $STATE: run 'aws-demo.sh start' first" >&2; exit 1; }; }
+need_running() { set_server "${1:-$NAME}"; [ "$STATE" = running ] || { echo "The server is $STATE: run 'aws-demo.sh start' first" >&2; exit 1; }; }
 
 remote() { # run a command on the server and show its output. $1: time limit in seconds, $2: command without quotes
   echo "On the server: $2"
@@ -75,6 +77,8 @@ tf_init() {
     # shellcheck disable=SC2090
     export TF_VAR_allowed_cidrs
   fi
+  # once made, the Jenkins server stays in the plan until "down"
+  if [ "$CMD" = jenkins ] || $TF state list 2>/dev/null | grep -q '^aws_instance.jenkins'; then export TF_VAR_jenkins=true; fi
 }
 case "$CMD" in
 login*) ;;
@@ -150,6 +154,26 @@ deploy)
   remote 1800 "set -e; export HOME=/root PATH=/usr/local/bin:\$PATH; timeout 600 sh -c 'until [ -e /var/lib/terramind-ready ]; do sleep 5; done'; rm -rf /opt/terramind; mkdir -p /opt/terramind; aws s3 cp --only-show-errors s3://$NAME-$ACC/releases/$TAG.tar.gz - | tar xzf - -C /opt/terramind; sh /opt/terramind/infrastructure/devops/aws-server.sh deploy $TAG $REG"
   echo "Site: http://$IP"
   ;;
+jenkins)
+  [ -n "${TF_VAR_existing_instance_profile:-}" ] || { echo "Only for an AWS Academy lab" >&2; exit 1; }
+  set_server # the site must exist first
+  command -v git >/dev/null || apk add --no-cache -q git # the tools image may be older than this command
+  git config --global --replace-all safe.directory "$R"
+  git -C "$R" cat-file -e main:infrastructure/devops/aws-jenkins.sh || { echo "main does not contain aws-jenkins.sh yet: merge it first" >&2; exit 1; }
+  tf_init
+  $TF apply
+  need_running "$NAME-jenkins"
+  git -C "$R" bundle create -q /tmp/main.bundle refs/heads/main
+  aws s3 cp --only-show-errors /tmp/main.bundle "s3://$NAME-$ACC/jenkins/main.bundle"
+  git -C "$R" show main:infrastructure/devops/aws-jenkins.sh | aws s3 cp --only-show-errors - "s3://$NAME-$ACC/jenkins/aws-jenkins.sh"
+  remote 1800 "set -e; export HOME=/root; aws s3 cp --only-show-errors s3://$NAME-$ACC/jenkins/aws-jenkins.sh /root/aws-jenkins.sh; sh /root/aws-jenkins.sh install $NAME-$ACC $AWS_REGION"
+  echo "Jenkins: https://$IP:8443  (user admin, password: aws-demo.sh jenkins-password)"
+  echo "The browser warns about the certificate, because this server made it itself."
+  ;;
+jenkins-password)
+  need_running "$NAME-jenkins"
+  remote 60 "sh /root/aws-jenkins.sh password"
+  ;;
 data)
   need_running
   (cd "$R" && tar czf - --exclude='*.db' --exclude='*.db-*' data/* artifacts/*) | aws s3 cp --only-show-errors - "s3://$NAME-$ACC/data/data.tar.gz"
@@ -181,5 +205,5 @@ down)
     aws s3 rb --force "s3://$NAME-$ACC" >/dev/null && echo "Bucket removed"
   fi
   ;;
-*) sed -n '2,12p' "$0"; exit 2 ;;
+*) sed -n '2,14p' "$0"; exit 2 ;;
 esac

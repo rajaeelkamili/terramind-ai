@@ -23,13 +23,14 @@ tool:
     installations:
       - { name: sonar-scanner, home: /opt/sonar-scanner } # installed in the image
 unclassified:
-  location: { url: "http://localhost:8090/" }
+  location: { url: "${TERRAMIND_JENKINS_URL:-http://localhost:8090/}" }
   sonarGlobalConfiguration:
     buildWrapperEnabled: true
     installations: [{ name: sonarqube, serverUrl: "http://sonarqube:9000", credentialsId: sonar-token }]
 jobs:
   - script: |
-      multibranchPipelineJob('terramind') {
+      // The small AWS server (aws-jenkins.sh) only publishes: the full pipeline needs SonarQube and the local cluster
+      if (System.getenv('TERRAMIND_ON_AWS') != 'true') multibranchPipelineJob('terramind') {
         displayName('TerraMind AI')
         branchSources {
           branchSource {
