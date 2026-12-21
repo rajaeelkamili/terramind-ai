@@ -84,6 +84,11 @@ sh infrastructure/devops/aws-demo.sh status    # adresse du site, état du clust
 ```
 Le premier envoi d'images est long : environ 530 Mo.
 
+**Surveillance sur AWS.** `deploy` installe aussi Prometheus, Alertmanager et Grafana, comme sur le PC. Grafana s'ouvre en
+lecture seule, sans mot de passe, sur `http://<adresse>:3000`, et seulement depuis votre connexion. Si `.env` contient les
+réglages d'alerte par e-mail, `deploy` les envoie dans l'espace S3 privé. Le serveur les lit puis les efface : les alertes
+partent alors du serveur AWS vers l'équipe. Testé dans un k3s local, pas encore dans un vrai lab.
+
 **5. Prendre les captures :** console EC2, ECR, S3, sortie de `status`, site ouvert à l'adresse AWS.
 
 **6. Arrêter ou supprimer**
@@ -139,8 +144,8 @@ dans le Jenkins du PC. `down` le supprime avec le reste.
 
 ## Sécurité
 
-- Pas de SSH : les commandes passent par Systems Manager. Seul le port 80 est ouvert (et le port 8443 du serveur Jenkins,
-  s'il existe), et seulement à votre adresse.
+- Pas de SSH : les commandes passent par Systems Manager. Seuls les ports 80 (site) et 3000 (Grafana, lecture
+  seule) sont ouverts, plus le port 8443 du serveur Jenkins s'il existe, et seulement à votre adresse.
 - Chrome et Edge peuvent afficher une alerte avant d'ouvrir le site, car il n'a **pas de HTTPS** : ne pas s'y connecter avec un compte. C'est une démonstration, pas une production.
 - Si votre connexion change (université, partage du téléphone), relancer `up` pour autoriser la nouvelle adresse.
 - Les mots de passe de l'application sont tirés au hasard sur le serveur et n'en sortent pas.

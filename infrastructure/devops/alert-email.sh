@@ -7,9 +7,10 @@
 # Run inside the Jenkins container:
 #   docker exec terramind-jenkins sh /repo/infrastructure/devops/alert-email.sh        # write the configuration
 #   docker exec terramind-jenkins sh /repo/infrastructure/devops/alert-email.sh test   # send a test alert
+#   sh infrastructure/devops/alert-email.sh print     # only print it (aws-demo.sh sends it to the AWS server)
 set -eu
 R=$(cd "$(dirname "$0")/../.." && pwd)
-export KUBECONFIG=${KUBECONFIG:-/var/jenkins_home/.kube/config}
+export KUBECONFIG="${KUBECONFIG:-/var/jenkins_home/.kube/config}"
 val() { [ -f "$R/infrastructure/devops/.env" ] && sed -n "s/^$1=//p" "$R/infrastructure/devops/.env" | tail -1 | tr -d '\r'; }
 
 if [ "${1:-}" = test ]; then
@@ -46,9 +47,11 @@ receivers:
           # technical alerts about the platform, never environmental warnings
           Subject: '[TerraMind technique] {{ .Status | toUpper }} {{ .CommonLabels.alertname }}'
 CONF
+  [ "${1:-}" = print ] && { cat "$F"; exit 0; }
   echo "Alertmanager will e-mail the alerts."
 else
   printf 'route: { receiver: none }\nreceivers: [{ name: none }]\n' > "$F"
+  [ "${1:-}" = print ] && exit 0 # nothing to send
   echo "ALERT_EMAIL_FROM, ALERT_EMAIL_PASSWORD or ALERT_EMAIL_TO missing in .env: alerts are shown but not e-mailed."
 fi
 kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f - >/dev/null

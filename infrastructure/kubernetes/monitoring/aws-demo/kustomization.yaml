@@ -1,0 +1,24 @@
+# The local monitoring on the AWS demo server (aws-server.sh): Grafana on port 3000 of the server, which the firewall opens
+# only to the allowed addresses. Dashboards are read-only without login, so no password crosses this HTTP page.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [../local]
+patches:
+  - target: { kind: Service, name: grafana }
+    patch: |
+      - { op: replace, path: /spec/type, value: LoadBalancer }
+      - { op: remove, path: /spec/ports/0/nodePort }
+  - target: { kind: Service, name: prometheus }
+    patch: |
+      - { op: replace, path: /spec/type, value: ClusterIP }
+      - { op: remove, path: /spec/ports/0/nodePort }
+  - target: { kind: Deployment, name: grafana }
+    patch: |
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: GF_AUTH_ANONYMOUS_ENABLED, value: "true" } }
+      - { op: add, path: /spec/template/spec/containers/0/env/-, value: { name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer } }
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests/memory, value: 64Mi }
+  # everything has to fit on a 2 GB server
+  - target: { kind: Deployment, name: prometheus }
+    patch: |
+      - { op: replace, path: /spec/template/spec/containers/0/resources/requests/memory, value: 64Mi }
+      - { op: replace, path: /spec/template/spec/containers/0/args/2, value: --storage.tsdb.retention.time=1d }
