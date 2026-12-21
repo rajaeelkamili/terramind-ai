@@ -1,0 +1,33 @@
+# Alertmanager: receives the alerts that Prometheus fires and e-mails them to the team.
+# Its configuration holds the Gmail app password, so it is a Secret made by devops/alert-email.sh, never a file in git.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: alertmanager }
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: alertmanager } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: alertmanager } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 65534, fsGroup: 65534, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.28.1
+          args: [--config.file=/etc/alertmanager/alertmanager.yml, --storage.path=/alertmanager]
+          ports: [{ containerPort: 9093, name: http }]
+          readinessProbe: { httpGet: { path: /-/ready, port: http } }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/alertmanager }
+            - { name: data, mountPath: /alertmanager }
+      volumes:
+        - { name: config, secret: { secretName: alertmanager-config } }
+        - { name: data, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: alertmanager }
+spec:
+  selector: { app.kubernetes.io/name: alertmanager }
+  ports: [{ port: 9093, targetPort: http, name: http }]
