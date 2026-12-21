@@ -194,7 +194,8 @@ pipeline {
               sh 'AWS_REGION=eu-north-1 sh infrastructure/devops/aws-demo.sh deploy "$IMAGE_TAG"'
             }
           } else {
-            sh 'sh infrastructure/devops/aws-demo.sh deploy "$IMAGE_TAG"'
+            // the region saved with the key (us-east-1 in AWS Academy), not the EKS region of this file
+            sh 'unset AWS_REGION; sh infrastructure/devops/aws-demo.sh deploy "$IMAGE_TAG"'
           }
         }
       }
