@@ -150,9 +150,13 @@ deploy)
       docker rmi "$REG/$NAME/$svc:$TAG" >/dev/null # only the extra name: the local image stays
     fi
   done
-  tar czf - -C "$R" infrastructure/kubernetes infrastructure/devops/aws-server.sh | aws s3 cp --only-show-errors - "s3://$NAME-$ACC/releases/$TAG.tar.gz"
-  remote 1800 "set -e; export HOME=/root PATH=/usr/local/bin:\$PATH; timeout 600 sh -c 'until [ -e /var/lib/terramind-ready ]; do sleep 5; done'; rm -rf /opt/terramind; mkdir -p /opt/terramind; aws s3 cp --only-show-errors s3://$NAME-$ACC/releases/$TAG.tar.gz - | tar xzf - -C /opt/terramind; sh /opt/terramind/infrastructure/devops/aws-server.sh deploy $TAG $REG"
-  echo "Site: http://$IP"
+  # Alert e-mails: the Alertmanager configuration of .env, if any, goes to the private bucket; the server reads it, then deletes it
+  if conf=$(sh "$R/infrastructure/devops/alert-email.sh" print) && [ -n "$conf" ]; then
+    printf '%s\n' "$conf" | aws s3 cp --only-show-errors --sse AES256 - "s3://$NAME-$ACC/secrets/alertmanager.yml"
+  fi
+  tar czf - -C "$R" infrastructure/kubernetes infrastructure/monitoring infrastructure/devops/aws-server.sh | aws s3 cp --only-show-errors - "s3://$NAME-$ACC/releases/$TAG.tar.gz"
+  remote 1800 "set -e; export HOME=/root PATH=/usr/local/bin:\$PATH; timeout 600 sh -c 'until [ -e /var/lib/terramind-ready ]; do sleep 5; done'; rm -rf /opt/terramind; mkdir -p /opt/terramind; aws s3 cp --only-show-errors s3://$NAME-$ACC/releases/$TAG.tar.gz - | tar xzf - -C /opt/terramind; sh /opt/terramind/infrastructure/devops/aws-server.sh deploy $TAG $REG $NAME-$ACC"
+  echo "Site: http://$IP    Grafana: http://$IP:3000"
   ;;
 jenkins)
   [ -n "${TF_VAR_existing_instance_profile:-}" ] || { echo "Only for an AWS Academy lab" >&2; exit 1; }
@@ -183,7 +187,7 @@ status)
   set_server
   echo "Server $ID: $STATE"
   [ "$STATE" = running ] || exit 0
-  echo "Site: http://$IP"
+  echo "Site: http://$IP    Grafana: http://$IP:3000"
   remote 60 "export PATH=/usr/local/bin:\$PATH; sh /opt/terramind/infrastructure/devops/aws-server.sh status"
   ;;
 stop)

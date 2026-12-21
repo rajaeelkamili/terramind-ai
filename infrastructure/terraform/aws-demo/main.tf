@@ -137,6 +137,13 @@ resource "aws_security_group" "server" {
     protocol    = "tcp"
     cidr_blocks = var.allowed_cidrs
   }
+  ingress {
+    description = "Grafana, read-only"
+    from_port   = 3000
+    to_port     = 3000
+    protocol    = "tcp"
+    cidr_blocks = var.allowed_cidrs
+  }
   egress {
     description = "Image and package downloads, AWS APIs"
     from_port   = 0
