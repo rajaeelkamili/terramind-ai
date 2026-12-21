@@ -7,8 +7,21 @@ from data_engineering.provenance import Catalog, DatasetRecord
 
 def test_catalog_roundtrip(tmp_path):
     c = Catalog(tmp_path / "catalog.json")
-    rec = DatasetRecord(id="t.x", name="X", domain="test", origin="observed", source="unit", source_url="", format="csv", license="CC0",
-                        spatial_resolution="n/a", acquired_at="2026-01-01T00:00:00+00:00", observation_start=None, observation_end=None, bbox=None)
+    rec = DatasetRecord(
+        id="t.x",
+        name="X",
+        domain="test",
+        origin="observed",
+        source="unit",
+        source_url="",
+        format="csv",
+        license="CC0",
+        spatial_resolution="n/a",
+        acquired_at="2026-01-01T00:00:00+00:00",
+        observation_start=None,
+        observation_end=None,
+        bbox=None,
+    )
     c.upsert(rec)
     c.upsert(rec)
     data = json.loads((tmp_path / "catalog.json").read_text())

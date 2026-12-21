@@ -58,17 +58,35 @@ def test_missing_paths_are_not_remembered(tmp_path):
 def test_regions_map_follows_its_sources_and_leaves_them_untouched(client, monkeypatch):
     monkeypatch.setattr(files, "CHECK_SECONDS", 0)
     s = get_settings()
-    regions, fire = s.data_dir / "regions" / "morocco_adm1.geojson", s.artifacts_dir / "regional" / "fire.json"
+    regions, fire = (
+        s.data_dir / "regions" / "morocco_adm1.geojson",
+        s.artifacts_dir / "regional" / "fire.json",
+    )
     assert client.get("/api/v1/regions/geojson").status_code == 404
     try:
-        _write(regions, {"type": "FeatureCollection", "features": [
-            {"type": "Feature", "geometry": None, "properties": {"region_id": "r1", "name": "Béni", "sample_points": [1]}}]})
+        _write(
+            regions,
+            {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "type": "Feature",
+                        "geometry": None,
+                        "properties": {"region_id": "r1", "name": "Béni", "sample_points": [1]},
+                    }
+                ],
+            },
+        )
         props = client.get("/api/v1/regions/geojson").json()["features"][0]["properties"]
         assert props == {"region_id": "r1", "name": "Béni", "firms_7d": 0}
         _write(fire, {"regions": {"r1": {"hdw_percentile_in_record": 91}}, "firms": {"by_region": {"r1": 7}}})
         props = client.get("/api/v1/regions/geojson").json()["features"][0]["properties"]
         assert (props["hdw_percentile"], props["firms_7d"]) == (91, 7)
-        assert analytics.regions_geojson()["features"][0]["properties"] == {"region_id": "r1", "name": "Béni", "sample_points": [1]}
+        assert analytics.regions_geojson()["features"][0]["properties"] == {
+            "region_id": "r1",
+            "name": "Béni",
+            "sample_points": [1],
+        }
     finally:
         regions.unlink(missing_ok=True)
         fire.unlink(missing_ok=True)

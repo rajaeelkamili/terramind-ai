@@ -32,7 +32,9 @@ Modal = dict[str, np.ndarray]
 
 def make_base(kind: str, seed: int = 0, pos_weight: float = 1.0):
     if kind == "logreg":
-        return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(), LogisticRegression(max_iter=2000))
+        return make_pipeline(
+            SimpleImputer(strategy="median"), StandardScaler(), LogisticRegression(max_iter=2000)
+        )
     if kind == "rf":
         return make_pipeline(
             SimpleImputer(strategy="median"),
@@ -42,8 +44,17 @@ def make_base(kind: str, seed: int = 0, pos_weight: float = 1.0):
         from xgboost import XGBClassifier
 
         return XGBClassifier(
-            n_estimators=300, max_depth=6, learning_rate=0.08, subsample=0.8, colsample_bytree=0.8,
-            min_child_weight=3, reg_lambda=1.0, tree_method="hist", n_jobs=4, random_state=seed, eval_metric="logloss",
+            n_estimators=300,
+            max_depth=6,
+            learning_rate=0.08,
+            subsample=0.8,
+            colsample_bytree=0.8,
+            min_child_weight=3,
+            reg_lambda=1.0,
+            tree_method="hist",
+            n_jobs=4,
+            random_state=seed,
+            eval_metric="logloss",
         )
     raise ValueError(f"unknown base model {kind}")
 
@@ -100,7 +111,9 @@ class LateFusion:
             skf = StratifiedKFold(3, shuffle=True, random_state=self.seed)
             for tr, te in skf.split(np.zeros(len(y)), y):
                 for j, m in enumerate(self.modalities):
-                    oof[te, j] = make_base(self.base, self.seed).fit(X[m][tr], y[tr]).predict_proba(X[m][te])[:, 1]
+                    oof[te, j] = (
+                        make_base(self.base, self.seed).fit(X[m][tr], y[tr]).predict_proba(X[m][te])[:, 1]
+                    )
             self.meta = LogisticRegression(max_iter=1000).fit(oof, y)
         return self
 
@@ -170,7 +183,10 @@ class _NeuralFusion:
             def __init__(self):
                 super().__init__()
                 self.enc = nn.ModuleDict(
-                    {m: nn.Sequential(nn.Linear(dims[m], 32), nn.ReLU(), nn.Linear(32, emb), nn.ReLU()) for m in mods}
+                    {
+                        m: nn.Sequential(nn.Linear(dims[m], 32), nn.ReLU(), nn.Linear(32, emb), nn.ReLU())
+                        for m in mods
+                    }
                 )
                 if attention:
                     self.score = nn.Sequential(nn.Linear(emb, 16), nn.Tanh(), nn.Linear(16, 1))

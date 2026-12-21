@@ -26,7 +26,12 @@ log = logging.getLogger("terramind.tracking")
 
 def _git_rev() -> str | None:
     try:
-        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=REPO_ROOT, text=True, stderr=subprocess.DEVNULL).strip()  # noqa: S603,S607
+        return subprocess.check_output(  # noqa: S603
+            ["git", "rev-parse", "--short", "HEAD"],  # noqa: S607
+            cwd=REPO_ROOT,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
     except (OSError, subprocess.CalledProcessError):
         return None
 
@@ -40,7 +45,13 @@ def data_fingerprint(path: Path) -> str:
 
 
 class Run:
-    def __init__(self, experiment: str, name: str, params: dict[str, Any] | None = None, tags: dict[str, Any] | None = None):
+    def __init__(
+        self,
+        experiment: str,
+        name: str,
+        params: dict[str, Any] | None = None,
+        tags: dict[str, Any] | None = None,
+    ):
         self.id = f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:6]}"
         self.record: dict[str, Any] = {
             "run_id": self.id,
@@ -109,18 +120,25 @@ def mirror_to_mlflow(record: dict[str, Any]) -> str:
     try:
         mlflow.set_tracking_uri(uri)
         exp = mlflow.set_experiment(record["experiment"])
-        found = mlflow.search_runs([exp.experiment_id], filter_string=f"tags.terramind_run_id = '{record['run_id']}'", max_results=1)
+        found = mlflow.search_runs(
+            [exp.experiment_id], filter_string=f"tags.terramind_run_id = '{record['run_id']}'", max_results=1
+        )
         if len(found):
             return "exists"
         metrics: dict[str, float] = {}
         _flatten_metrics("", record.get("metrics", {}), metrics)
         with mlflow.start_run(run_name=record.get("name")):
-            mlflow.set_tags({"terramind_run_id": record["run_id"], "status": record.get("status", ""),
-                             **{f"tm.{k}": str(v)[:250] for k, v in (record.get("tags") or {}).items()}})
+            mlflow.set_tags(
+                {
+                    "terramind_run_id": record["run_id"],
+                    "status": record.get("status", ""),
+                    **{f"tm.{k}": str(v)[:250] for k, v in (record.get("tags") or {}).items()},
+                }
+            )
             mlflow.log_params({k: str(v)[:250] for k, v in (record.get("params") or {}).items()})
             items = list(metrics.items())
             for i in range(0, len(items), 500):  # MLflow batch limit
-                mlflow.log_metrics(dict(items[i:i + 500]))
+                mlflow.log_metrics(dict(items[i : i + 500]))
         return "mirrored"
     except Exception as exc:
         log.warning("MLflow mirroring failed: %s", exc)

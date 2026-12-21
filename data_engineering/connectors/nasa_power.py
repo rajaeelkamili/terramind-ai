@@ -56,7 +56,9 @@ class NasaPowerConnector(BaseConnector):
         try:
             block = js["properties"]["parameter"]
         except (KeyError, TypeError) as exc:
-            raise ConnectorError(f"NASA POWER response malformed: {js.get('messages') if isinstance(js, dict) else ''}") from exc
+            raise ConnectorError(
+                f"NASA POWER response malformed: {js.get('messages') if isinstance(js, dict) else ''}"
+            ) from exc
         df = pd.DataFrame(block)
         df.index = pd.to_datetime(df.index, format="%Y%m%d")
         df = df.replace(self.FILL, float("nan")).sort_index()
@@ -64,7 +66,9 @@ class NasaPowerConnector(BaseConnector):
             validate_series(df[col], name=col)
         return df
 
-    def monthly(self, lon: float, lat: float, start_year: int, end_year: int, params=MONTHLY_PARAMS) -> pd.DataFrame:
+    def monthly(
+        self, lon: float, lat: float, start_year: int, end_year: int, params=MONTHLY_PARAMS
+    ) -> pd.DataFrame:
         """Monthly means. PRECTOTCORR is returned by POWER as mm/day; we add ``PRECIP_MM`` = monthly total."""
         js = self.get_json(
             self.BASE.format(res="monthly"),

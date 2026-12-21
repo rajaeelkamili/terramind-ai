@@ -44,7 +44,9 @@ def spatial_folds(blocks: np.ndarray, y: np.ndarray, n_folds: int = 5, seed: int
         yield np.nonzero(folds != k)[0], np.nonzero(folds == k)[0]
 
 
-def balanced_subsample(idx: np.ndarray, y: np.ndarray, max_n: int, neg_ratio: float = 4.0, seed: int = 0) -> np.ndarray:
+def balanced_subsample(
+    idx: np.ndarray, y: np.ndarray, max_n: int, neg_ratio: float = 4.0, seed: int = 0
+) -> np.ndarray:
     """Training subsample: all positives (capped) + up to neg_ratio × negatives. Test sets are never subsampled."""
     rng = np.random.default_rng(seed)
     pos = idx[y[idx] == 1]

@@ -34,7 +34,9 @@ class ModelExperiment(Timestamped, Base):
     params: Mapped[dict] = mapped_column(JSON, default=dict)
     metrics: Mapped[dict] = mapped_column(JSON, default=dict)
     tags: Mapped[dict] = mapped_column(JSON, default=dict)
-    model_version_id: Mapped[str | None] = mapped_column(ForeignKey("model_versions.id", ondelete="SET NULL"), nullable=True)
+    model_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("model_versions.id", ondelete="SET NULL"), nullable=True
+    )
     notes: Mapped[str] = mapped_column(Text, default="")
     started_at: Mapped[str] = mapped_column(String(40), default="")
     finished_at: Mapped[str] = mapped_column(String(40), default="")

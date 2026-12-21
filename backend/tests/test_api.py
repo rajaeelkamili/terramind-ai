@@ -59,7 +59,11 @@ def test_validation_errors_are_structured(client):
 
 
 def test_weak_password_rejected(client, admin_headers):
-    r = client.post(f"{API}/auth/users", headers=admin_headers, json={"email": "x@example.org", "password": "short", "role": "viewer"})
+    r = client.post(
+        f"{API}/auth/users",
+        headers=admin_headers,
+        json={"email": "x@example.org", "password": "short", "role": "viewer"},
+    )
     assert r.status_code == 422
 
 
@@ -71,11 +75,18 @@ def test_rbac_jobs(client, viewer_headers, analyst_headers):
     assert r.status_code == 202 and r.json()["status"] == "queued"
     jid = r.json()["id"]
     assert client.get(f"{API}/jobs/{jid}").json()["kind"] == "regional_analyses"
-    assert client.post(f"{API}/jobs", json={"kind": "rm_rf", "params": {}}, headers=analyst_headers).status_code == 422
+    assert (
+        client.post(f"{API}/jobs", json={"kind": "rm_rf", "params": {}}, headers=analyst_headers).status_code
+        == 422
+    )
 
 
 def test_only_admin_can_create_users_and_read_audit(client, analyst_headers, admin_headers):
-    r = client.post(f"{API}/auth/users", headers=analyst_headers, json={"email": "y@example.org", "password": "long-enough-pw", "role": "admin"})
+    r = client.post(
+        f"{API}/auth/users",
+        headers=analyst_headers,
+        json={"email": "y@example.org", "password": "long-enough-pw", "role": "admin"},
+    )
     assert r.status_code == 403
     assert client.get(f"{API}/monitoring/audit", headers=analyst_headers).status_code == 403
     rows = client.get(f"{API}/monitoring/audit", headers=admin_headers).json()
@@ -105,18 +116,26 @@ def test_synthetic_flood_area_is_labelled(client):
 
 
 def test_layer_png_and_value(client):
-    lay = next(lay for lay in client.get(f"{API}/maps/layers").json() if lay["id"].startswith("flood.synthetic_demo.") and lay["kind"] == "raster")
+    lay = next(
+        lay
+        for lay in client.get(f"{API}/maps/layers").json()
+        if lay["id"].startswith("flood.synthetic_demo.") and lay["kind"] == "raster"
+    )
     r = client.get(lay["image_url"])
     assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content[:4] == b"\x89PNG"
     b = lay["bounds"]
-    v = client.get(f"{API}/maps/layers/{lay['id']}/value", params={"lon": (b[0] + b[2]) / 2, "lat": (b[1] + b[3]) / 2})
+    v = client.get(
+        f"{API}/maps/layers/{lay['id']}/value", params={"lon": (b[0] + b[2]) / 2, "lat": (b[1] + b[3]) / 2}
+    )
     assert v.status_code == 200
 
 
 def test_flood_inspect_without_model(client):
     m = client.get(f"{API}/flood/synthetic_demo/manifest").json()
     b = m["bounds_wgs84"]
-    r = client.get(f"{API}/flood/synthetic_demo/inspect", params={"lon": (b[0] + b[2]) / 2, "lat": (b[1] + b[3]) / 2}).json()
+    r = client.get(
+        f"{API}/flood/synthetic_demo/inspect", params={"lon": (b[0] + b[2]) / 2, "lat": (b[1] + b[3]) / 2}
+    ).json()
     assert r["inside"] is True and r["origin"] == "synthetic"
     assert r.get("model") is None  # no model trained in this test environment -> nothing invented
     out = client.get(f"{API}/flood/synthetic_demo/inspect", params={"lon": 10.0, "lat": 50.0}).json()

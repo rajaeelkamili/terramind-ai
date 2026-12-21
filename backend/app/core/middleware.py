@@ -17,7 +17,12 @@ from .logging import request_id_var
 log = logging.getLogger("terramind.access")
 
 REQUESTS = Counter("terramind_http_requests_total", "HTTP requests", ["method", "route", "status"])
-LATENCY = Histogram("terramind_http_request_duration_seconds", "HTTP latency", ["method", "route"], buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10))
+LATENCY = Histogram(
+    "terramind_http_request_duration_seconds",
+    "HTTP latency",
+    ["method", "route"],
+    buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10),
+)
 RATE_LIMITED = Counter("terramind_rate_limited_total", "Requests rejected by the rate limiter")
 
 
@@ -42,7 +47,15 @@ class ObservabilityMiddleware(BaseHTTPMiddleware):
             REQUESTS.labels(request.method, path_tpl, str(status)).inc()
             LATENCY.labels(request.method, path_tpl).observe(dur)
             if not request.url.path.startswith(("/metrics", "/api/v1/health")):
-                log.info("request", extra={"method": request.method, "path": request.url.path, "status": status, "duration_ms": round(dur * 1000, 1)})
+                log.info(
+                    "request",
+                    extra={
+                        "method": request.method,
+                        "path": request.url.path,
+                        "status": status,
+                        "duration_ms": round(dur * 1000, 1),
+                    },
+                )
             request_id_var.reset(token)
 
 
@@ -62,7 +75,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 self.redis = redis.Redis.from_url(redis_url, socket_timeout=0.2, socket_connect_timeout=0.2)
                 self.redis.ping()
             except Exception as exc:  # degrade gracefully, never block requests on Redis
-                log.warning("redis rate limiter unavailable (%s); using in-memory limiter", type(exc).__name__)
+                log.warning(
+                    "redis rate limiter unavailable (%s); using in-memory limiter", type(exc).__name__
+                )
                 self.redis = None
 
     def _over_limit(self, ip: str) -> bool:
@@ -90,5 +105,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         ip = request.client.host if request.client else "unknown"
         if self._over_limit(ip):
             RATE_LIMITED.inc()
-            return JSONResponse({"error": {"code": "rate_limited", "message": "Too many requests, slow down."}}, status_code=429, headers={"Retry-After": "30"})
+            return JSONResponse(
+                {"error": {"code": "rate_limited", "message": "Too many requests, slow down."}},
+                status_code=429,
+                headers={"Retry-After": "30"},
+            )
         return await call_next(request)

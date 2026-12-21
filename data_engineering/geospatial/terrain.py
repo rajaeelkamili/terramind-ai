@@ -63,7 +63,10 @@ def d8_flow_accumulation(filled: np.ndarray) -> np.ndarray:
     z = np.where(np.isfinite(filled), filled, np.inf)
     pad = np.pad(z, 1, constant_values=np.inf)
     drops = np.stack(
-        [(z - pad[1 + dr : 1 + dr + h, 1 + dc : 1 + dc + w]) / d for (dr, dc), d in zip(_OFFS, _DIST, strict=True)]
+        [
+            (z - pad[1 + dr : 1 + dr + h, 1 + dc : 1 + dc + w]) / d
+            for (dr, dc), d in zip(_OFFS, _DIST, strict=True)
+        ]
     )
     drops[~np.isfinite(drops)] = -np.inf
     best = np.argmax(drops, axis=0)

@@ -47,6 +47,7 @@ pipeline {
         sh '''
           . /tmp/venv/bin/activate
           ruff check .
+          ruff format --check .
           pytest -q --cov=backend/app --cov=ai_engine --cov=data_engineering \
                  --cov-report=xml:coverage.xml --junitxml=pytest.xml
         '''
@@ -104,6 +105,21 @@ pipeline {
             docker build -f infrastructure/docker/frontend.Dockerfile -t terramind/frontend:${IMAGE_TAG} .
           '''
         }
+      }
+    }
+
+    stage('Image scan (Trivy)') {
+      steps {
+        // Lists the high and critical vulnerabilities that have a fix, then fails on a critical one.
+        retry(2) { sh 'docker pull -q aquasec/trivy:0.77.0' }
+        sh '''
+          for i in terramind/backend:${IMAGE_TAG} terramind/frontend:${IMAGE_TAG}; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:0.77.0 \
+              image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --no-progress "$i"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:0.77.0 \
+              image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress --skip-db-update "$i"
+          done
+        '''
       }
     }
 

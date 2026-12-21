@@ -69,7 +69,12 @@ class GridSpec:
         return transform_bounds(self.crs, "EPSG:4326", *self.bounds(), densify_pts=21)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"crs": self.crs, "transform": list(self.transform), "width": self.width, "height": self.height}
+        return {
+            "crs": self.crs,
+            "transform": list(self.transform),
+            "width": self.width,
+            "height": self.height,
+        }
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> GridSpec:
@@ -148,7 +153,9 @@ def mosaic_first_valid(layers: list[np.ndarray]) -> np.ndarray:
     return out
 
 
-def write_cog(path: Path, arrays: dict[str, np.ndarray] | np.ndarray, grid: GridSpec, tags: dict | None = None) -> Path:
+def write_cog(
+    path: Path, arrays: dict[str, np.ndarray] | np.ndarray, grid: GridSpec, tags: dict | None = None
+) -> Path:
     """Write float32 bands as a Cloud-Optimized GeoTIFF with provenance tags; NaN is the nodata value."""
     if isinstance(arrays, np.ndarray):
         arrays = {"band1": arrays}
@@ -171,13 +178,17 @@ def write_cog(path: Path, arrays: dict[str, np.ndarray] | np.ndarray, grid: Grid
         for i, n in enumerate(names, start=1):
             dst.write(arrays[n].astype("float32"), i)
             dst.set_band_description(i, n)
-        dst.update_tags(**{k: (json.dumps(v) if not isinstance(v, str) else v) for k, v in (tags or {}).items()})
+        dst.update_tags(
+            **{k: (json.dumps(v) if not isinstance(v, str) else v) for k, v in (tags or {}).items()}
+        )
         rio_shutil.copy(dst, str(path), driver="COG", compress="DEFLATE", predictor=3)
     mem.close()
     return path
 
 
-def reproject_to_wgs84(arr: np.ndarray, grid: GridSpec, max_size: int = 1400) -> tuple[np.ndarray, tuple[float, float, float, float]]:
+def reproject_to_wgs84(
+    arr: np.ndarray, grid: GridSpec, max_size: int = 1400
+) -> tuple[np.ndarray, tuple[float, float, float, float]]:
     """Reproject an analysis-grid array to a lon/lat grid for web display (MapLibre image sources)."""
     west, south, east, north = grid.bounds_wgs84()
     aspect = (east - west) / (north - south)
@@ -224,7 +235,9 @@ def to_png_bytes(rgba: np.ndarray) -> bytes:
     return buf.getvalue()
 
 
-def colorize(arr: np.ndarray, stops: list[tuple[float, str]], vmin: float, vmax: float, alpha: int = 230) -> np.ndarray:
+def colorize(
+    arr: np.ndarray, stops: list[tuple[float, str]], vmin: float, vmax: float, alpha: int = 230
+) -> np.ndarray:
     """Map values to RGBA using linear interpolation between colour stops; NaN → transparent."""
     t = np.clip((arr - vmin) / (vmax - vmin if vmax > vmin else 1), 0, 1)
     pos = np.array([s[0] for s in stops])

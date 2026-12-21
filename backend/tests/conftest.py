@@ -49,12 +49,20 @@ def admin_headers(client):
 
 @pytest.fixture(scope="session")
 def analyst_headers(client, admin_headers):
-    r = client.post("/api/v1/auth/users", headers=admin_headers, json={"email": "analyst@example.org", "password": "analyst-pass-123", "role": "analyst"})
+    r = client.post(
+        "/api/v1/auth/users",
+        headers=admin_headers,
+        json={"email": "analyst@example.org", "password": "analyst-pass-123", "role": "analyst"},
+    )
     assert r.status_code == 201, r.text
     return _login(client, "analyst@example.org", "analyst-pass-123")
 
 
 @pytest.fixture(scope="session")
 def viewer_headers(client, admin_headers):
-    client.post("/api/v1/auth/users", headers=admin_headers, json={"email": "viewer@example.org", "password": "viewer-pass-123", "role": "viewer"})
+    client.post(
+        "/api/v1/auth/users",
+        headers=admin_headers,
+        json={"email": "viewer@example.org", "password": "viewer-pass-123", "role": "viewer"},
+    )
     return _login(client, "viewer@example.org", "viewer-pass-123")

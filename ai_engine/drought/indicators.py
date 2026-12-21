@@ -36,7 +36,9 @@ def classify_spi(v: float | None) -> str | None:
     return next(lbl for lo, hi, lbl in SPI_CLASSES if lo < v <= hi)
 
 
-def spi(monthly_precip: pd.Series, scale: int = 3, ref=(1991, 2020), max_zero_frac: float = 0.6) -> pd.DataFrame:
+def spi(
+    monthly_precip: pd.Series, scale: int = 3, ref=(1991, 2020), max_zero_frac: float = 0.6
+) -> pd.DataFrame:
     """Return DataFrame [accum, spi, reliable] indexed by month."""
     s = monthly_precip.sort_index().astype(float)
     acc = s.rolling(scale, min_periods=scale).sum()
@@ -64,7 +66,11 @@ def spi(monthly_precip: pd.Series, scale: int = 3, ref=(1991, 2020), max_zero_fr
 
 def temperature_anomaly(monthly_t: pd.Series, ref=(1991, 2020)) -> pd.Series:
     s = monthly_t.sort_index()
-    clim = s[(s.index.year >= ref[0]) & (s.index.year <= ref[1])].groupby(s.index.month[(s.index.year >= ref[0]) & (s.index.year <= ref[1])]).mean()
+    clim = (
+        s[(s.index.year >= ref[0]) & (s.index.year <= ref[1])]
+        .groupby(s.index.month[(s.index.year >= ref[0]) & (s.index.year <= ref[1])])
+        .mean()
+    )
     return s - clim.reindex(s.index.month).to_numpy()
 
 

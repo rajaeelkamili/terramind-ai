@@ -46,7 +46,9 @@ def otsu_threshold(values: np.ndarray, bins: int = 256) -> float:
     return float(centers[np.argmax(between)])
 
 
-def water_mask_from_db(db: np.ndarray, threshold: float | None = None, min_pixels: int = 4) -> tuple[np.ndarray, float]:
+def water_mask_from_db(
+    db: np.ndarray, threshold: float | None = None, min_pixels: int = 4
+) -> tuple[np.ndarray, float]:
     t = otsu_threshold(db) if threshold is None else threshold
     water = np.isfinite(db) & (db < t)
     lab, n = ndimage.label(water)

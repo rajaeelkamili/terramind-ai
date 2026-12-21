@@ -50,13 +50,27 @@ def drought() -> dict:
         series = pd.DataFrame({"precip_mm": s, "spi3": s3.spi, "spi12": s12.spi, "t_anom": ta}).loc["2000":]
         regions[rid] = {
             "latest_month": str(last.date()),
-            "spi3": {"value": _f(latest3.spi.iloc[0]) if len(latest3) else None, "month": str(latest3.index[0].date()) if len(latest3) else None},
-            "spi12": {"value": _f(latest12.spi.iloc[0]) if len(latest12) else None, "month": str(latest12.index[0].date()) if len(latest12) else None},
+            "spi3": {
+                "value": _f(latest3.spi.iloc[0]) if len(latest3) else None,
+                "month": str(latest3.index[0].date()) if len(latest3) else None,
+            },
+            "spi12": {
+                "value": _f(latest12.spi.iloc[0]) if len(latest12) else None,
+                "month": str(latest12.index[0].date()) if len(latest12) else None,
+            },
             "unreliable_months_fraction_spi3": _f(1 - s3.reliable.loc["1991":].mean()),
             "temp_anomaly_c": _f(ta.dropna().iloc[-1]) if ta.notna().any() else None,
-            "annual_precip_mm": {str(y): _f(v) for y, v in s.groupby(s.index.year).sum(min_count=12).dropna().items()},
+            "annual_precip_mm": {
+                str(y): _f(v) for y, v in s.groupby(s.index.year).sum(min_count=12).dropna().items()
+            },
             "series": [
-                {"month": str(i.date()), "precip_mm": _f(r.precip_mm), "spi3": _f(r.spi3), "spi12": _f(r.spi12), "t_anom": _f(r.t_anom)}
+                {
+                    "month": str(i.date()),
+                    "precip_mm": _f(r.precip_mm),
+                    "spi3": _f(r.spi3),
+                    "spi12": _f(r.spi12),
+                    "t_anom": _f(r.t_anom),
+                }
                 for i, r in series.iterrows()
             ],
         }
@@ -65,8 +79,14 @@ def drought() -> dict:
     months = [p["month"] for p in next(iter(regions.values()))["series"]] if regions else []
     national = []
     for i, mth in enumerate(months):
-        vals = [r["series"][i]["spi12"] for r in regions.values() if i < len(r["series"]) and r["series"][i]["spi12"] is not None]
-        national.append({"month": mth, "spi12_mean": _f(np.mean(vals)) if vals else None, "regions": len(vals)})
+        vals = [
+            r["series"][i]["spi12"]
+            for r in regions.values()
+            if i < len(r["series"]) and r["series"][i]["spi12"] is not None
+        ]
+        national.append(
+            {"month": mth, "spi12_mean": _f(np.mean(vals)) if vals else None, "regions": len(vals)}
+        )
     res = {
         "generated_at": utcnow_iso(),
         "origin": "derived",
@@ -95,11 +115,26 @@ def fire() -> dict:
         regions[rid] = {
             "hdw_last7_mean": _f(last7),
             "hdw_percentile_in_record": round(pct, 1),
-            "record": {"start": str(h.index.min().date()), "end": str(h.index.max().date()), "days": int(len(h))},
-            "series": [{"date": str(i.date()), "hdw": _f(v), "t_max": _f(g.T2M_MAX.get(i)), "rh": _f(g.RH2M.get(i)), "wind": _f(g.WS2M.get(i))} for i, v in h.tail(120).items()],
+            "record": {
+                "start": str(h.index.min().date()),
+                "end": str(h.index.max().date()),
+                "days": int(len(h)),
+            },
+            "series": [
+                {
+                    "date": str(i.date()),
+                    "hdw": _f(v),
+                    "t_max": _f(g.T2M_MAX.get(i)),
+                    "rh": _f(g.RH2M.get(i)),
+                    "wind": _f(g.WS2M.get(i)),
+                }
+                for i, v in h.tail(120).items()
+            ],
         }
     fp = data_dir() / "regions" / "firms_recent.geojson"
-    firms = json.loads(fp.read_text(encoding="utf-8")) if fp.exists() else {"features": [], "acquired_at": None}
+    firms = (
+        json.loads(fp.read_text(encoding="utf-8")) if fp.exists() else {"features": [], "acquired_at": None}
+    )
     res = {
         "generated_at": utcnow_iso(),
         "origin": "derived",
@@ -112,7 +147,10 @@ def fire() -> dict:
         ],
         "firms": {"acquired_at": firms.get("acquired_at"), **firms_summary(firms["features"])},
         "regions": regions,
-        "susceptibility_model": {"status": "not_trained", "reason": "historical FIRMS archive requires FIRMS_MAP_KEY; see docs/datasets"},
+        "susceptibility_model": {
+            "status": "not_trained",
+            "reason": "historical FIRMS archive requires FIRMS_MAP_KEY; see docs/datasets",
+        },
     }
     _out("fire.json").write_text(json.dumps(res), encoding="utf-8")
     return {"regions": len(regions), "detections": res["firms"]["detections"]}
@@ -145,11 +183,18 @@ def land(area: str = "draa_zagora") -> dict:
     # Trends on bare desert are not vegetation change, so classification is restricted to pixels that were
     # vegetated at least once. The bare-soil median is kept as a control: it should stay flat, and a drift
     # means a radiometric or processing problem (that is how a doubly-subtracted Sentinel-2 offset showed up).
-    bare_drift = {str(y): _f(np.nanmedian(v[bare])) for y, v in zip(years, stack, strict=True)} if bare.any() else {}
+    bare_drift = (
+        {str(y): _f(np.nanmedian(v[bare])) for y, v in zip(years, stack, strict=True)} if bare.any() else {}
+    )
     cls = np.where(veg, cls, np.nan).astype("float32")
     out = artifacts_dir() / "land_degradation" / area
     write_cog(out / "sen_slope.tif", res["sen_slope"], grid, tags={"layer": "ndvi_sen_slope_per_year"})
-    write_cog(out / "trend_class.tif", cls, grid, tags={"layer": "trend_class", "legend": "-1 decline, 0 none, 1 greening"})
+    write_cog(
+        out / "trend_class.tif",
+        cls,
+        grid,
+        tags={"layer": "trend_class", "legend": "-1 decline, 0 none, 1 greening"},
+    )
     vc = vci(dict(zip(years.tolist(), stack, strict=True)))
     px_km2 = (grid.res / 1000) ** 2
     valid = np.isfinite(cls)
@@ -167,7 +212,9 @@ def land(area: str = "draa_zagora") -> dict:
             "greening": round(float((cls == 1).sum() * px_km2), 2),
         },
         "bare_soil_median_ndvi_by_year": bare_drift,
-        "ndvi_mean_by_year_vegetated": {str(y): _f(np.nanmean(v[veg])) if veg.any() else None for y, v in zip(years, stack, strict=True)},
+        "ndvi_mean_by_year_vegetated": {
+            str(y): _f(np.nanmean(v[veg])) if veg.any() else None for y, v in zip(years, stack, strict=True)
+        },
         "vci_mean_by_year_vegetated": {str(y): _f(np.nanmean(v[veg])) for y, v in vc.items()},
         "interpretation_caveats": [
             "A significant NDVI decline is a screening signal, NOT a diagnosis of desertification.",
@@ -176,7 +223,10 @@ def land(area: str = "draa_zagora") -> dict:
             "Only 9 annual points: low statistical power; Mann–Kendall here ignores serial correlation.",
             "Trends are assessed only where NDVI exceeded 0.2 in at least one year. The median NDVI of the remaining bare pixels (bare_soil_median_ndvi_by_year) is a control: a drift there would point to a sensor or processing artefact, not to vegetation.",
         ],
-        "layers": {"sen_slope": f"land_degradation/{area}/sen_slope.tif", "trend_class": f"land_degradation/{area}/trend_class.tif"},
+        "layers": {
+            "sen_slope": f"land_degradation/{area}/sen_slope.tif",
+            "trend_class": f"land_degradation/{area}/trend_class.tif",
+        },
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary["area_km2"]

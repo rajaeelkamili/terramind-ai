@@ -25,7 +25,7 @@ jobs:
       - name: Ruff lint
         run: ruff check .
       - name: Ruff format check
-        run: ruff format --check . || echo "::warning::formatting differs (non-blocking)"
+        run: ruff format --check .
       - name: Unit + API tests (offline; network tests skipped)
         run: pytest --cov=backend/app --cov=ai_engine --cov=data_engineering --cov-report=xml --junitxml=pytest.xml
       - uses: actions/upload-artifact@v4
@@ -150,7 +150,17 @@ jobs:
         run: cp .env.example .env && docker compose config -q
       - name: Build backend image
         uses: docker/build-push-action@v6
-        with: { context: ., file: infrastructure/docker/backend.Dockerfile, push: false, tags: terramind/backend:ci, cache-from: type=gha, cache-to: "type=gha,mode=max" }
+        with: { context: ., file: infrastructure/docker/backend.Dockerfile, push: false, load: true, tags: terramind/backend:ci, cache-from: type=gha, cache-to: "type=gha,mode=max" }
       - name: Build frontend image
         uses: docker/build-push-action@v6
-        with: { context: ., file: infrastructure/docker/frontend.Dockerfile, push: false, tags: terramind/frontend:ci }
+        with: { context: ., file: infrastructure/docker/frontend.Dockerfile, push: false, load: true, tags: terramind/frontend:ci }
+      - name: Image sizes
+        run: docker image ls terramind/*
+      - name: Scan the images with Trivy (fails on a fixable critical vulnerability)
+        run: |
+          for i in terramind/backend:ci terramind/frontend:ci; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:0.77.0 \
+              image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --no-progress "$i"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache aquasec/trivy:0.77.0 \
+              image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress --skip-db-update "$i"
+          done

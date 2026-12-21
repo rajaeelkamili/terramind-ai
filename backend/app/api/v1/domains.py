@@ -17,13 +17,23 @@ router = APIRouter()
 
 
 def _na(exc: NotAvailable):
-    return HTTPException(404, {"code": "not_available", "message": f"Analysis not produced yet: {exc}. Run the corresponding pipeline/job."})
+    return HTTPException(
+        404,
+        {
+            "code": "not_available",
+            "message": f"Analysis not produced yet: {exc}. Run the corresponding pipeline/job.",
+        },
+    )
 
 
 # ------------------------------------------------------------------ maps
 @router.get("/maps/layers", tags=["maps"])
 def list_layers(domain: str | None = None):
-    return [lyr.public() for lyr in layers.registry().values() if domain is None or lyr.domain in (domain, "shared")]
+    return [
+        lyr.public()
+        for lyr in layers.registry().values()
+        if domain is None or lyr.domain in (domain, "shared")
+    ]
 
 
 @router.get("/maps/layers/{layer_id}", tags=["maps"])
@@ -34,12 +44,16 @@ def get_layer(layer_id: str):
     return lyr.public()
 
 
-@router.get("/maps/layers/{layer_id}/image.png", tags=["maps"], responses={200: {"content": {"image/png": {}}}})
+@router.get(
+    "/maps/layers/{layer_id}/image.png", tags=["maps"], responses={200: {"content": {"image/png": {}}}}
+)
 def layer_image(layer_id: str):
     lyr = layers.registry().get(layer_id)
     if not lyr or lyr.kind != "raster":
         raise HTTPException(404, "Raster layer not found")
-    return Response(layers.render_png(lyr), media_type="image/png", headers={"Cache-Control": "public, max-age=600"})
+    return Response(
+        layers.render_png(lyr), media_type="image/png", headers={"Cache-Control": "public, max-age=600"}
+    )
 
 
 @router.get("/maps/layers/{layer_id}/value", tags=["maps"])
@@ -47,7 +61,14 @@ def layer_value(layer_id: str, lon: float = Query(ge=-180, le=180), lat: float =
     lyr = layers.registry().get(layer_id)
     if not lyr or lyr.kind != "raster":
         raise HTTPException(404, "Raster layer not found")
-    return {"layer": layer_id, "lon": lon, "lat": lat, "value": layers.value_at(lyr, lon, lat), "units": lyr.units, "origin": lyr.origin}
+    return {
+        "layer": layer_id,
+        "lon": lon,
+        "lat": lat,
+        "value": layers.value_at(lyr, lon, lat),
+        "units": lyr.units,
+        "origin": lyr.origin,
+    }
 
 
 @router.get("/maps/vector/{layer_id}", tags=["maps"])
@@ -103,7 +124,9 @@ def fire_summary():
         f = analytics.fire()
     except NotAvailable as exc:
         raise _na(exc) from exc
-    return {k: v for k, v in f.items() if k != "regions"} | {"regions": {k: {kk: vv for kk, vv in v.items() if kk != "series"} for k, v in f["regions"].items()}}
+    return {k: v for k, v in f.items() if k != "regions"} | {
+        "regions": {k: {kk: vv for kk, vv in v.items() if kk != "series"} for k, v in f["regions"].items()}
+    }
 
 
 @router.get("/fire/detections", tags=["fire"])
@@ -132,19 +155,43 @@ def drought_summary():
         d = analytics.drought()
     except NotAvailable as exc:
         raise _na(exc) from exc
-    return {k: v for k, v in d.items() if k != "regions"} | {"regions": {k: {kk: vv for kk, vv in v.items() if kk not in ("series", "annual_precip_mm")} for k, v in d["regions"].items()}}
+    return {k: v for k, v in d.items() if k != "regions"} | {
+        "regions": {
+            k: {kk: vv for kk, vv in v.items() if kk not in ("series", "annual_precip_mm")}
+            for k, v in d["regions"].items()
+        }
+    }
 
 
 @router.get("/drought/indicator-map", tags=["drought"])
-def indicator_map(indicator: str = Query("spi3", pattern="^(spi3|spi12|t_anom)$"), month: str | None = Query(None, pattern=r"^\d{4}-\d{2}$"), db: Session = Depends(get_db)):
+def indicator_map(
+    indicator: str = Query("spi3", pattern="^(spi3|spi12|t_anom)$"),
+    month: str | None = Query(None, pattern=r"^\d{4}-\d{2}$"),
+    db: Session = Depends(get_db),
+):
     """Regional indicator values for one month, read from the environmental_indicators table."""
-    months = [r[0] for r in db.query(EnvironmentalIndicator.time).filter(EnvironmentalIndicator.indicator == indicator).distinct().order_by(EnvironmentalIndicator.time)]
+    months = [
+        r[0]
+        for r in db.query(EnvironmentalIndicator.time)
+        .filter(EnvironmentalIndicator.indicator == indicator)
+        .distinct()
+        .order_by(EnvironmentalIndicator.time)
+    ]
     if not months:
         raise HTTPException(404, {"code": "not_available", "message": "Indicators not computed yet"})
     target = datetime.strptime(month, "%Y-%m") if month else months[-1]
-    rows = db.query(EnvironmentalIndicator).filter(EnvironmentalIndicator.indicator == indicator, EnvironmentalIndicator.time == target).all()
-    return {"indicator": indicator, "month": target.strftime("%Y-%m"), "values": {r.region_id: round(r.value, 3) for r in rows},
-            "available_months": [m.strftime("%Y-%m") for m in months], "origin": "derived"}
+    rows = (
+        db.query(EnvironmentalIndicator)
+        .filter(EnvironmentalIndicator.indicator == indicator, EnvironmentalIndicator.time == target)
+        .all()
+    )
+    return {
+        "indicator": indicator,
+        "month": target.strftime("%Y-%m"),
+        "values": {r.region_id: round(r.value, 3) for r in rows},
+        "available_months": [m.strftime("%Y-%m") for m in months],
+        "origin": "derived",
+    }
 
 
 @router.get("/drought/regions/{region_id}", tags=["drought"])

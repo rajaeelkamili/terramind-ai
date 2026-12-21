@@ -53,7 +53,9 @@ router = APIRouter()
 _STARTED = time.time()
 
 
-def audit(db: Session, actor: str, action: str, target: str = "", details: dict | None = None, ip: str = "") -> None:
+def audit(
+    db: Session, actor: str, action: str, target: str = "", details: dict | None = None, ip: str = ""
+) -> None:
     db.add(AuditLog(actor=actor, action=action, target=target, details=details or {}, ip=ip))
     db.commit()
 
@@ -99,7 +101,9 @@ def health(db: Session = Depends(get_db)):
             checks["mlflow"] = {"ok": False, "error": type(exc).__name__}
     checks["uptime_s"] = round(time.time() - _STARTED)
     ok = checks["database"]["ok"]
-    return HealthOut(status="ok" if ok else "degraded", version=s.version, env=s.env, data_mode=s.data_mode, checks=checks)
+    return HealthOut(
+        status="ok" if ok else "degraded", version=s.version, env=s.env, data_mode=s.data_mode, checks=checks
+    )
 
 
 # ------------------------------------------------------------------ auth
@@ -110,7 +114,11 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
         audit(db, body.email, "login_failed", ip=request.client.host if request.client else "")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
     audit(db, user.email, "login", ip=request.client.host if request.client else "")
-    return TokenOut(access_token=create_access_token(user.email, user.role), expires_in=get_settings().access_token_minutes * 60, user=UserOut.model_validate(user))
+    return TokenOut(
+        access_token=create_access_token(user.email, user.role),
+        expires_in=get_settings().access_token_minutes * 60,
+        user=UserOut.model_validate(user),
+    )
 
 
 @router.get("/auth/me", response_model=UserOut, tags=["auth"])
@@ -119,10 +127,17 @@ def me(user: User = Depends(current_user)):
 
 
 @router.post("/auth/users", response_model=UserOut, status_code=201, tags=["auth"])
-def create_user(body: UserCreate, db: Session = Depends(get_db), admin: User = Depends(require_role("admin"))):
+def create_user(
+    body: UserCreate, db: Session = Depends(get_db), admin: User = Depends(require_role("admin"))
+):
     if db.query(User).filter(User.email == body.email.lower()).first():
         raise HTTPException(409, "A user with this email already exists")
-    u = User(email=body.email.lower(), full_name=body.full_name, password_hash=hash_password(body.password), role=body.role)
+    u = User(
+        email=body.email.lower(),
+        full_name=body.full_name,
+        password_hash=hash_password(body.password),
+        role=body.role,
+    )
     db.add(u)
     db.commit()
     audit(db, admin.email, "user_created", u.email, {"role": u.role})
@@ -159,14 +174,24 @@ def provenance(dataset_id: str, db: Session = Depends(get_db)):
     d = db.get(Dataset, dataset_id)
     if not d:
         raise HTTPException(404, "Dataset not found")
-    nodes = {f"src:{d.source_key or d.source}": ProvenanceNode(id=f"src:{d.source_key or d.source}", name=d.source, kind="source")}
+    nodes = {
+        f"src:{d.source_key or d.source}": ProvenanceNode(
+            id=f"src:{d.source_key or d.source}", name=d.source, kind="source"
+        )
+    }
     edges = [(f"src:{d.source_key or d.source}", d.id)]
     nodes[d.id] = ProvenanceNode(id=d.id, name=d.name, kind="dataset", origin=d.origin)
     for p in d.parents:
         nodes[p] = ProvenanceNode(id=p, name=p, kind="dataset")
         edges.append((p, d.id))
     for m in db.query(ModelVersion).all():
-        if any(t.rstrip("*").rstrip(".") and d.id.startswith(t.rstrip("*").rstrip(".")) for t in m.training_datasets) or d.id in m.training_datasets:
+        if (
+            any(
+                t.rstrip("*").rstrip(".") and d.id.startswith(t.rstrip("*").rstrip("."))
+                for t in m.training_datasets
+            )
+            or d.id in m.training_datasets
+        ):
             nodes[m.id] = ProvenanceNode(id=m.id, name=m.name, kind="model", origin="model")
             edges.append((d.id, m.id))
             out_id = f"out:{m.id}"
@@ -191,10 +216,17 @@ def regions_geojson():
 
 
 @router.get("/regions/at", tags=["regions"])
-def region_at(lon: float = Query(ge=-180, le=180), lat: float = Query(ge=-90, le=90), db: Session = Depends(get_db)):
+def region_at(
+    lon: float = Query(ge=-180, le=180), lat: float = Query(ge=-90, le=90), db: Session = Depends(get_db)
+):
     """Point-in-region lookup — PostGIS ST_Contains on PostgreSQL, Shapely fallback otherwise."""
     if is_postgres():
-        row = db.execute(text("SELECT id, name FROM regions WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)) LIMIT 1"), {"lon": lon, "lat": lat}).first()
+        row = db.execute(
+            text(
+                "SELECT id, name FROM regions WHERE ST_Contains(geom, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)) LIMIT 1"
+            ),
+            {"lon": lon, "lat": lat},
+        ).first()
         return {"region": dict(row._mapping) if row else None, "engine": "postgis"}
     from shapely.geometry import Point, shape
 
@@ -210,14 +242,24 @@ def region_detail(region_id: str, db: Session = Depends(get_db)):
     r = db.get(Region, region_id)
     if not r:
         raise HTTPException(404, "Region not found")
-    out: dict[str, Any] = {"id": r.id, "name": r.name, "bbox": r.bbox, "centroid": [r.centroid_lon, r.centroid_lat], "source_dataset": r.source_dataset_id}
+    out: dict[str, Any] = {
+        "id": r.id,
+        "name": r.name,
+        "bbox": r.bbox,
+        "centroid": [r.centroid_lon, r.centroid_lat],
+        "source_dataset": r.source_dataset_id,
+    }
     try:
         out["drought"] = analytics.drought()["regions"].get(region_id)
     except NotAvailable:
         out["drought"] = None
     try:
         f = analytics.fire()
-        out["fire"] = f["regions"].get(region_id) | {"firms_7d": f["firms"]["by_region"].get(region_id, 0)} if f["regions"].get(region_id) else None
+        out["fire"] = (
+            f["regions"].get(region_id) | {"firms_7d": f["firms"]["by_region"].get(region_id, 0)}
+            if f["regions"].get(region_id)
+            else None
+        )
     except NotAvailable:
         out["fire"] = None
     return out
@@ -276,12 +318,16 @@ def get_insights():
 
 
 @router.post("/reports", response_model=ReportOut, status_code=201, tags=["reports"])
-def create_report(body: ReportIn, db: Session = Depends(get_db), user: User = Depends(require_role("analyst"))):
+def create_report(
+    body: ReportIn, db: Session = Depends(get_db), user: User = Depends(require_role("analyst"))
+):
     try:
         content = insights.build_report(body.scope, body.scope_id)
     except NotAvailable as exc:
         raise HTTPException(404, f"Required analysis not available: {exc}") from exc
-    rep = Report(title=content["title"], scope=body.scope, scope_id=body.scope_id, content=content, created_by=user.id)
+    rep = Report(
+        title=content["title"], scope=body.scope, scope_id=body.scope_id, content=content, created_by=user.id
+    )
     db.add(rep)
     db.commit()
     audit(db, user.email, "report_created", f"report:{rep.id}")
@@ -322,7 +368,11 @@ def system_status(db: Session = Depends(get_db)):
                 lat_sum += smp.value
             elif smp.name.endswith("_count"):
                 lat_cnt += smp.value
-    cat = json.loads((s.data_dir / "catalog.json").read_text(encoding="utf-8")) if (s.data_dir / "catalog.json").exists() else {}
+    cat = (
+        json.loads((s.data_dir / "catalog.json").read_text(encoding="utf-8"))
+        if (s.data_dir / "catalog.json").exists()
+        else {}
+    )
     now = datetime.now(UTC)
     fresh = []
     for d in cat.values():
@@ -330,9 +380,22 @@ def system_status(db: Session = Depends(get_db)):
             age = now - datetime.fromisoformat(d["acquired_at"])
         except (ValueError, KeyError):
             continue
-        fresh.append({"id": d["id"], "name": d["name"], "acquired_at": d["acquired_at"], "age_hours": round(age.total_seconds() / 3600, 1),
-                      "stale": age > timedelta(days=7) and d["domain"] == "fire"})
-    recent_failed = db.query(AnalysisJob).filter(AnalysisJob.status == "failed").order_by(AnalysisJob.id.desc()).limit(5).all()
+        fresh.append(
+            {
+                "id": d["id"],
+                "name": d["name"],
+                "acquired_at": d["acquired_at"],
+                "age_hours": round(age.total_seconds() / 3600, 1),
+                "stale": age > timedelta(days=7) and d["domain"] == "fire",
+            }
+        )
+    recent_failed = (
+        db.query(AnalysisJob)
+        .filter(AnalysisJob.status == "failed")
+        .order_by(AnalysisJob.id.desc())
+        .limit(5)
+        .all()
+    )
     return {
         "uptime_s": round(time.time() - _STARTED),
         "requests_total": int(total),
@@ -340,7 +403,10 @@ def system_status(db: Session = Depends(get_db)):
         "mean_latency_ms": round(lat_sum / lat_cnt * 1000, 1) if lat_cnt else None,
         "jobs": counts,
         "jobs_mode": "inline thread pool" if s.run_jobs_inline else "dedicated worker",
-        "recent_failed_jobs": [{"id": j.id, "kind": j.kind, "error": j.error, "finished_at": j.finished_at} for j in recent_failed],
+        "recent_failed_jobs": [
+            {"id": j.id, "kind": j.kind, "error": j.error, "finished_at": j.finished_at}
+            for j in recent_failed
+        ],
         "data_freshness": sorted(fresh, key=lambda f: -f["age_hours"]),
         "database": "postgresql+postgis" if is_postgres() else "sqlite",
         "note": "Technical monitoring of the platform — not environmental risk monitoring.",
@@ -349,4 +415,7 @@ def system_status(db: Session = Depends(get_db)):
 
 @router.get("/monitoring/audit", tags=["system"])
 def audit_log(db: Session = Depends(get_db), _: User = Depends(require_role("admin"))):
-    return [{"at": a.created_at, "actor": a.actor, "action": a.action, "target": a.target, "details": a.details} for a in db.query(AuditLog).order_by(AuditLog.id.desc()).limit(200)]
+    return [
+        {"at": a.created_at, "actor": a.actor, "action": a.action, "target": a.target, "details": a.details}
+        for a in db.query(AuditLog).order_by(AuditLog.id.desc()).limit(200)
+    ]

@@ -25,13 +25,39 @@ from ..core.config import get_settings
 PALETTES = {  # same stops as frontend/src/theme/tokens.ts ("PISÉ" pop identity; rasters are drawn on a light survey map)
     "water": [(0, "#f2eee8"), (1, "#2c6a82")],
     "binary_water": [(0, "#000000"), (1, "#2c6a82")],
-    "susceptibility": [(0, "#f4f0e9"), (0.33, "#c9dce2"), (0.66, "#6e9fb2"), (1, "#22485a")],  # model output, low → high
+    "susceptibility": [
+        (0, "#f4f0e9"),
+        (0.33, "#c9dce2"),
+        (0.66, "#6e9fb2"),
+        (1, "#22485a"),
+    ],  # model output, low → high
     "elevation": [(0, "#f2eee8"), (0.35, "#d8cbb3"), (0.65, "#a48e6e"), (1, "#5e4e3b")],
-    "ndvi": [(0, "#f2eee8"), (0.2, "#e2e2b9"), (0.4, "#c1d09a"), (0.6, "#8fae6e"), (0.8, "#5e8547"), (1, "#3b5a2a")],
+    "ndvi": [
+        (0, "#f2eee8"),
+        (0.2, "#e2e2b9"),
+        (0.4, "#c1d09a"),
+        (0.6, "#8fae6e"),
+        (0.8, "#5e8547"),
+        (1, "#3b5a2a"),
+    ],
     "mndwi": [(0, "#8b4a1c"), (0.45, "#e0c7a8"), (0.5, "#e9e2d6"), (1, "#2c6a82")],
     "precip": [(0, "#f2eee8"), (0.5, "#8db4c4"), (1, "#2c6a82")],
-    "trend": [(0, "#8b4a1c"), (0.25, "#ddb08f"), (0.5, "#e9e2d6"), (0.75, "#b5c99a"), (1, "#4f6b35")],  # decline – stable – greening
-    "spi": [(0, "#8b3a12"), (1/6, "#e0863a"), (2/6, "#ffd98a"), (0.5, "#fdf8f0"), (4/6, "#bfe6f5"), (5/6, "#4fb3da"), (1, "#1b5a74")],  # dry – wet
+    "trend": [
+        (0, "#8b4a1c"),
+        (0.25, "#ddb08f"),
+        (0.5, "#e9e2d6"),
+        (0.75, "#b5c99a"),
+        (1, "#4f6b35"),
+    ],  # decline – stable – greening
+    "spi": [
+        (0, "#8b3a12"),
+        (1 / 6, "#e0863a"),
+        (2 / 6, "#ffd98a"),
+        (0.5, "#fdf8f0"),
+        (4 / 6, "#bfe6f5"),
+        (5 / 6, "#4fb3da"),
+        (1, "#1b5a74"),
+    ],  # dry – wet
     "slope": [(0, "#f2eee8"), (1, "#7e5b0c")],
     "hand": [(0, "#2c6a82"), (0.3, "#8db4c4"), (1, "#f2eee8")],
     "frequency": [(0, "#f2eee8"), (1, "#2c6a82")],
@@ -61,7 +87,13 @@ class Layer:
     def public(self) -> dict:
         d = asdict(self)
         d.pop("path")
-        d["legend"] = {"palette": PALETTES.get(self.palette, []), "vmin": self.vmin, "vmax": self.vmax, "units": self.units, "discrete": self.discrete}
+        d["legend"] = {
+            "palette": PALETTES.get(self.palette, []),
+            "vmin": self.vmin,
+            "vmax": self.vmax,
+            "units": self.units,
+            "discrete": self.discrete,
+        }
         d["image_url"] = f"/api/v1/maps/layers/{self.id}/image.png" if self.kind == "raster" else None
         return d
 
@@ -81,19 +113,124 @@ def _flood_layers(area_dir: Path, art: Path) -> list[Layer]:
     post_dates = man["steps"].get("post_event_water", {}).get("dates", [])
     pre_dates = man["steps"].get("pre_event_satellite", {}).get("dates", [])
     specs = [
-        ("post_water", "Observed surface water after the event", "observation", "binary_water", 0, 1, "", f"Sentinel-2 {', '.join(post_dates[:3])}", [f"flood.{key}.post_water"],
-         "Optical water mask (MNDWI > 0). Clouds and shadows are excluded; not a flood forecast.", {"1": "water", "0": "no water"}),
-        ("flood_label", "Newly inundated land (post minus pre-event water)", "observation", "binary_water", 0, 1, "", "event", [f"flood.{key}.post_water", f"flood.{key}.pre_s2"],
-         "Weak label derived from satellite observations; used as model target.", {"1": "newly inundated", "0": "not inundated"}),
-        ("post_s1_water", "Observed SAR water (Sentinel-1, after event)", "observation", "binary_water", 0, 1, "", "post-event", [f"flood.{key}.s1_water"],
-         "Otsu threshold on VV backscatter; dry sand can also be dark in arid areas.", {"1": "water", "0": "no water"}),
-        ("post_mndwi", "Post-event MNDWI", "input", "mndwi", -0.6, 0.6, "index", "post-event", [f"flood.{key}.post_water"], "", None),
-        ("pre_ndvi", "Pre-event NDVI (median composite)", "input", "ndvi", -0.05, 0.5, "index", f"{pre_dates[0] if pre_dates else ''}…", [f"flood.{key}.pre_s2"], "", None),
-        ("elevation_m", "Elevation (Copernicus DEM)", "reference", "elevation", None, None, "m", "2011–2015", [f"flood.{key}.terrain"], "", None),
+        (
+            "post_water",
+            "Observed surface water after the event",
+            "observation",
+            "binary_water",
+            0,
+            1,
+            "",
+            f"Sentinel-2 {', '.join(post_dates[:3])}",
+            [f"flood.{key}.post_water"],
+            "Optical water mask (MNDWI > 0). Clouds and shadows are excluded; not a flood forecast.",
+            {"1": "water", "0": "no water"},
+        ),
+        (
+            "flood_label",
+            "Newly inundated land (post minus pre-event water)",
+            "observation",
+            "binary_water",
+            0,
+            1,
+            "",
+            "event",
+            [f"flood.{key}.post_water", f"flood.{key}.pre_s2"],
+            "Weak label derived from satellite observations; used as model target.",
+            {"1": "newly inundated", "0": "not inundated"},
+        ),
+        (
+            "post_s1_water",
+            "Observed SAR water (Sentinel-1, after event)",
+            "observation",
+            "binary_water",
+            0,
+            1,
+            "",
+            "post-event",
+            [f"flood.{key}.s1_water"],
+            "Otsu threshold on VV backscatter; dry sand can also be dark in arid areas.",
+            {"1": "water", "0": "no water"},
+        ),
+        (
+            "post_mndwi",
+            "Post-event MNDWI",
+            "input",
+            "mndwi",
+            -0.6,
+            0.6,
+            "index",
+            "post-event",
+            [f"flood.{key}.post_water"],
+            "",
+            None,
+        ),
+        (
+            "pre_ndvi",
+            "Pre-event NDVI (median composite)",
+            "input",
+            "ndvi",
+            -0.05,
+            0.5,
+            "index",
+            f"{pre_dates[0] if pre_dates else ''}…",
+            [f"flood.{key}.pre_s2"],
+            "",
+            None,
+        ),
+        (
+            "elevation_m",
+            "Elevation (Copernicus DEM)",
+            "reference",
+            "elevation",
+            None,
+            None,
+            "m",
+            "2011–2015",
+            [f"flood.{key}.terrain"],
+            "",
+            None,
+        ),
         ("slope_deg", "Slope", "reference", "slope", 0, 15, "°", "", [f"flood.{key}.terrain"], "", None),
-        ("height_above_drainage_m", "Height above nearest drainage (approx.)", "reference", "hand", 0, 40, "m", "", [f"flood.{key}.terrain"], "Euclidean approximation of HAND.", None),
-        ("hist_water_frequency", "Historical water frequency (pre-event years)", "input", "frequency", 0, 1, "fraction", "", [f"flood.{key}.historical"], "", None),
-        ("chirps_month_precip_mm", "Event-month precipitation (CHIRPS)", "input", "precip", None, None, "mm", "", [f"flood.{key}.chirps"], "", None),
+        (
+            "height_above_drainage_m",
+            "Height above nearest drainage (approx.)",
+            "reference",
+            "hand",
+            0,
+            40,
+            "m",
+            "",
+            [f"flood.{key}.terrain"],
+            "Euclidean approximation of HAND.",
+            None,
+        ),
+        (
+            "hist_water_frequency",
+            "Historical water frequency (pre-event years)",
+            "input",
+            "frequency",
+            0,
+            1,
+            "fraction",
+            "",
+            [f"flood.{key}.historical"],
+            "",
+            None,
+        ),
+        (
+            "chirps_month_precip_mm",
+            "Event-month precipitation (CHIRPS)",
+            "input",
+            "precip",
+            None,
+            None,
+            "mm",
+            "",
+            [f"flood.{key}.chirps"],
+            "",
+            None,
+        ),
     ]
     out = []
     for name, title, cat, pal, vmin, vmax, units, period, src, caveat, disc in specs:
@@ -105,14 +242,49 @@ def _flood_layers(area_dir: Path, art: Path) -> list[Layer]:
                 a = ds.read(1, out_shape=(1, max(1, ds.height // 4), max(1, ds.width // 4)))
             vmin, vmax = float(np.nanpercentile(a, 2)), float(np.nanpercentile(a, 98))
         origin = o("derived" if cat in ("observation", "input", "reference") else "model")
-        out.append(Layer(f"flood.{key}.{name}", title, "flood", "raster", origin, cat, f"{man['area']['name']}", units, pal, vmin, vmax, str(p), b, period, src, caveat, disc))
+        out.append(
+            Layer(
+                f"flood.{key}.{name}",
+                title,
+                "flood",
+                "raster",
+                origin,
+                cat,
+                f"{man['area']['name']}",
+                units,
+                pal,
+                vmin,
+                vmax,
+                str(p),
+                b,
+                period,
+                src,
+                caveat,
+                disc,
+            )
+        )
     sus = art / "flood" / key / "susceptibility_oof.tif"
     if sus.exists():
         out.append(
             Layer(
-                f"flood.{key}.susceptibility", "Flood susceptibility (out-of-fold model estimate)", "flood", "raster", o("model"), "susceptibility",
+                f"flood.{key}.susceptibility",
+                "Flood susceptibility (out-of-fold model estimate)",
+                "flood",
+                "raster",
+                o("model"),
+                "susceptibility",
                 "XGBoost early fusion of satellite, meteorological, geospatial and historical features; each pixel predicted by a model that did not see its 5 km block.",
-                "probability", "susceptibility", 0, 1, str(sus), b, "event-conditioned", [f"flood.{key}.{x}" for x in ("pre_s2", "terrain", "worldcover", "chirps", "power", "historical")],
+                "probability",
+                "susceptibility",
+                0,
+                1,
+                str(sus),
+                b,
+                "event-conditioned",
+                [
+                    f"flood.{key}.{x}"
+                    for x in ("pre_s2", "terrain", "worldcover", "chirps", "power", "historical")
+                ],
                 "Susceptibility to inundation under this event's forcing — NOT a forecast of a future flood.",
             )
         )
@@ -126,16 +298,68 @@ def _land_layers(art: Path, data: Path) -> list[Layer]:
         key = summ.parent.name
         b = s["bounds_wgs84"]
         yrs = s["years"]
-        out.append(Layer(f"land.{key}.trend_class", "NDVI trend class (screening)", "land_degradation", "raster", "derived", "indicator",
-                         s["area"]["name"], "class", "trend", -1, 1, str(summ.parent / "trend_class.tif"), b, f"{yrs[0]}–{yrs[-1]}", [f"land.{key}.ndvi_annual"],
-                         "Significant decline is a screening signal, not a desertification diagnosis.", {"-1": "persistent decline", "0": "no significant trend", "1": "greening"}))
-        out.append(Layer(f"land.{key}.sen_slope", "NDVI Theil–Sen slope", "land_degradation", "raster", "derived", "indicator", s["area"]["name"], "NDVI / yr",
-                         "trend", -0.03, 0.03, str(summ.parent / "sen_slope.tif"), b, f"{yrs[0]}–{yrs[-1]}", [f"land.{key}.ndvi_annual"]))
+        out.append(
+            Layer(
+                f"land.{key}.trend_class",
+                "NDVI trend class (screening)",
+                "land_degradation",
+                "raster",
+                "derived",
+                "indicator",
+                s["area"]["name"],
+                "class",
+                "trend",
+                -1,
+                1,
+                str(summ.parent / "trend_class.tif"),
+                b,
+                f"{yrs[0]}–{yrs[-1]}",
+                [f"land.{key}.ndvi_annual"],
+                "Significant decline is a screening signal, not a desertification diagnosis.",
+                {"-1": "persistent decline", "0": "no significant trend", "1": "greening"},
+            )
+        )
+        out.append(
+            Layer(
+                f"land.{key}.sen_slope",
+                "NDVI Theil–Sen slope",
+                "land_degradation",
+                "raster",
+                "derived",
+                "indicator",
+                s["area"]["name"],
+                "NDVI / yr",
+                "trend",
+                -0.03,
+                0.03,
+                str(summ.parent / "sen_slope.tif"),
+                b,
+                f"{yrs[0]}–{yrs[-1]}",
+                [f"land.{key}.ndvi_annual"],
+            )
+        )
         for y in (yrs[0], yrs[-1]):
             p = data / "vegetation" / key / "layers" / f"ndvi_{y}.tif"
             if p.exists():
-                out.append(Layer(f"land.{key}.ndvi_{y}", f"NDVI spring {y}", "land_degradation", "raster", "derived", "input", s["area"]["name"], "index",
-                                 "ndvi", -0.05, 0.6, str(p), b, str(y), [f"land.{key}.ndvi_annual"]))
+                out.append(
+                    Layer(
+                        f"land.{key}.ndvi_{y}",
+                        f"NDVI spring {y}",
+                        "land_degradation",
+                        "raster",
+                        "derived",
+                        "input",
+                        s["area"]["name"],
+                        "index",
+                        "ndvi",
+                        -0.05,
+                        0.6,
+                        str(p),
+                        b,
+                        str(y),
+                        [f"land.{key}.ndvi_annual"],
+                    )
+                )
     return out
 
 
@@ -150,22 +374,60 @@ def _registry_cached(stamp: float) -> dict[str, Layer]:
                 layers += _flood_layers(d, s.artifacts_dir)
     layers += _land_layers(s.artifacts_dir, s.data_dir)
     vec = [
-        Layer("shared.regions", "Administrative regions (ADM1)", "shared", "vector", "observed", "reference", "geoBoundaries gbOpen ADM1",
-              source_datasets=["shared.regions.adm1"]),
-        Layer("drought.spi3", "SPI-3 by region (latest month)", "drought", "vector", "derived", "indicator", "Standardized Precipitation Index, 3-month",
-              units="SPI", palette="spi", vmin=-2.5, vmax=2.5, source_datasets=["shared.climate.monthly"]),
-        Layer("fire.firms", "FIRMS active-fire detections (7-day snapshot)", "fire", "vector", "observed", "observation", "NASA FIRMS VIIRS/MODIS",
-              source_datasets=["fire.firms.recent"], caveat="Thermal anomalies; snapshot at acquisition time, not live."),
+        Layer(
+            "shared.regions",
+            "Administrative regions (ADM1)",
+            "shared",
+            "vector",
+            "observed",
+            "reference",
+            "geoBoundaries gbOpen ADM1",
+            source_datasets=["shared.regions.adm1"],
+        ),
+        Layer(
+            "drought.spi3",
+            "SPI-3 by region (latest month)",
+            "drought",
+            "vector",
+            "derived",
+            "indicator",
+            "Standardized Precipitation Index, 3-month",
+            units="SPI",
+            palette="spi",
+            vmin=-2.5,
+            vmax=2.5,
+            source_datasets=["shared.climate.monthly"],
+        ),
+        Layer(
+            "fire.firms",
+            "FIRMS active-fire detections (7-day snapshot)",
+            "fire",
+            "vector",
+            "observed",
+            "observation",
+            "NASA FIRMS VIIRS/MODIS",
+            source_datasets=["fire.firms.recent"],
+            caveat="Thermal anomalies; snapshot at acquisition time, not live.",
+        ),
     ]
     if (s.data_dir / "regions" / "morocco_adm1.geojson").exists():
-        layers = vec[:1] + ([vec[1]] if (s.artifacts_dir / "regional" / "drought.json").exists() else []) + ([vec[2]] if (s.data_dir / "regions" / "firms_recent.geojson").exists() else []) + layers
+        layers = (
+            vec[:1]
+            + ([vec[1]] if (s.artifacts_dir / "regional" / "drought.json").exists() else [])
+            + ([vec[2]] if (s.data_dir / "regions" / "firms_recent.geojson").exists() else [])
+            + layers
+        )
     return {lyr.id: lyr for lyr in layers}
 
 
 def _stamp() -> float:
     s = get_settings()
-    paths = [s.data_dir / "catalog.json", *files.listing(s.artifacts_dir, "flood/*/report.json"),
-             *files.listing(s.artifacts_dir, "land_degradation/*/summary.json"), *files.listing(s.data_dir, "flood/*/manifest.json")]
+    paths = [
+        s.data_dir / "catalog.json",
+        *files.listing(s.artifacts_dir, "flood/*/report.json"),
+        *files.listing(s.artifacts_dir, "land_degradation/*/summary.json"),
+        *files.listing(s.data_dir, "flood/*/manifest.json"),
+    ]
     return max((sig[0] / 1e9 for p in paths if (sig := files.signature(p))), default=0.0)
 
 

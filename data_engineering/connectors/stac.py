@@ -57,7 +57,12 @@ class _StacBase(BaseConnector):
         query: dict | None = None,
         max_pages: int = 5,
     ) -> list[StacItem]:
-        body: dict[str, Any] = {"collections": [collection], "bbox": list(bbox), "datetime": datetime_range, "limit": limit}
+        body: dict[str, Any] = {
+            "collections": [collection],
+            "bbox": list(bbox),
+            "datetime": datetime_range,
+            "limit": limit,
+        }
         if query:
             body["query"] = query
         items: list[StacItem] = []
@@ -80,7 +85,11 @@ class _StacBase(BaseConnector):
             if js.get("type") != "FeatureCollection":
                 raise ConnectorError(f"{self.info.name} returned a non-FeatureCollection response")
             for f in js.get("features", []):
-                assets = {k: self._sign(a["href"], collection) for k, a in f.get("assets", {}).items() if "href" in a}
+                assets = {
+                    k: self._sign(a["href"], collection)
+                    for k, a in f.get("assets", {}).items()
+                    if "href" in a
+                }
                 items.append(
                     StacItem(
                         f["id"],

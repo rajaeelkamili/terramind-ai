@@ -43,19 +43,28 @@ def benchmark(monthly: pd.DataFrame, test_months: int = 36) -> dict:
         f["region_id"] = rid
         rows.append(f)
     df = pd.concat(rows).dropna(subset=["lag12", "roll3", "y"])
-    X = pd.get_dummies(df[["lag1", "lag2", "lag3", "lag12", "roll3", "month_sin", "month_cos", "climatology", "region_id"]], columns=["region_id"], dtype=float)
+    X = pd.get_dummies(
+        df[["lag1", "lag2", "lag3", "lag12", "roll3", "month_sin", "month_cos", "climatology", "region_id"]],
+        columns=["region_id"],
+        dtype=float,
+    )
     tr, te = df.index <= cutoff, df.index > cutoff
     model = XGBRegressor(n_estimators=300, max_depth=3, learning_rate=0.05, subsample=0.8, random_state=0)
     model.fit(X[tr], df.y[tr])
     df["xgboost_lags"] = model.predict(X).clip(min=0)
     res = {
-        name: forecast_metrics(df.y[te], df[name][te]) for name in ("climatology", "seasonal_naive", "persistence", "xgboost_lags")
+        name: forecast_metrics(df.y[te], df[name][te])
+        for name in ("climatology", "seasonal_naive", "persistence", "xgboost_lags")
     }
     best = min(res, key=lambda k: res[k]["mae"])
     skill = {k: round(1 - v["mae"] / res["climatology"]["mae"], 4) for k, v in res.items()}
     return {
         "task": "1-month-ahead monthly precipitation per region (mm)",
-        "split": {"train_until": str(cutoff.date()), "test_months": test_months, "test_until": str(df.index.max().date())},
+        "split": {
+            "train_until": str(cutoff.date()),
+            "test_months": test_months,
+            "test_until": str(df.index.max().date()),
+        },
         "metrics": res,
         "mae_skill_vs_climatology": skill,
         "best_model": best,

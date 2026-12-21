@@ -71,9 +71,13 @@ class ChirpsConnector(BaseConnector):
         modalities=("meteorological",),
         rate_limit_per_sec=0.5,
     )
-    MONTHLY_URL = "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/tifs/chirps-v3.0.{y}.{m:02d}.tif"
+    MONTHLY_URL = (
+        "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/global/tifs/chirps-v3.0.{y}.{m:02d}.tif"
+    )
 
-    def monthly_window(self, month: date, bbox: tuple[float, float, float, float]) -> tuple[np.ndarray, tuple]:
+    def monthly_window(
+        self, month: date, bbox: tuple[float, float, float, float]
+    ) -> tuple[np.ndarray, tuple]:
         import rasterio
         from rasterio.windows import from_bounds
 
@@ -142,4 +146,10 @@ def connector_status() -> list[dict]:
     return out
 
 
-__all__ = ["CopernicusDataSpaceConnector", "ChirpsConnector", "MoroccoGeoHubConnector", "CredentialsRequired", "connector_status"]
+__all__ = [
+    "CopernicusDataSpaceConnector",
+    "ChirpsConnector",
+    "MoroccoGeoHubConnector",
+    "CredentialsRequired",
+    "connector_status",
+]

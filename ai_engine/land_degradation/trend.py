@@ -31,10 +31,17 @@ def theil_sen_mk(stack: np.ndarray, years: np.ndarray) -> dict[str, np.ndarray]:
     p = 2 * (1 - norm.cdf(np.abs(z)))
     p[n_valid < 5] = np.nan
     sen[n_valid < 5] = np.nan
-    return {"sen_slope": sen.astype("float32"), "mk_p": p.astype("float32"), "mk_z": z.astype("float32"), "n_years": n_valid.astype("float32")}
+    return {
+        "sen_slope": sen.astype("float32"),
+        "mk_p": p.astype("float32"),
+        "mk_z": z.astype("float32"),
+        "n_years": n_valid.astype("float32"),
+    }
 
 
-def classify(stack: np.ndarray, res: dict[str, np.ndarray], p_max: float = 0.05, min_slope: float = 0.005) -> np.ndarray:
+def classify(
+    stack: np.ndarray, res: dict[str, np.ndarray], p_max: float = 0.05, min_slope: float = 0.005
+) -> np.ndarray:
     """0 = no significant trend, 1 = significant greening, -1 = persistent decline; NaN = insufficient data."""
     with np.errstate(all="ignore"):
         early = np.nanmean(stack[:3], 0)

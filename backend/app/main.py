@@ -78,22 +78,48 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(RateLimitMiddleware, per_minute=s.rate_limit_per_minute, redis_url=s.redis_url)
     app.add_middleware(ObservabilityMiddleware)
-    app.add_middleware(CORSMiddleware, allow_origins=s.cors_origins, allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type", "X-Request-ID"])
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=s.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    )
 
     @app.exception_handler(HTTPException)
     async def http_exc(_: Request, exc: HTTPException):
-        detail = exc.detail if isinstance(exc.detail, dict) else {"code": f"http_{exc.status_code}", "message": str(exc.detail)}
-        return JSONResponse({"error": detail, "request_id": request_id_var.get()}, status_code=exc.status_code, headers=getattr(exc, "headers", None))
+        detail = (
+            exc.detail
+            if isinstance(exc.detail, dict)
+            else {"code": f"http_{exc.status_code}", "message": str(exc.detail)}
+        )
+        return JSONResponse(
+            {"error": detail, "request_id": request_id_var.get()},
+            status_code=exc.status_code,
+            headers=getattr(exc, "headers", None),
+        )
 
     @app.exception_handler(RequestValidationError)
     async def validation_exc(_: Request, exc: RequestValidationError):
         errs = [{"loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()]
-        return JSONResponse({"error": {"code": "validation_error", "message": "Invalid request", "details": errs}, "request_id": request_id_var.get()}, status_code=422)
+        return JSONResponse(
+            {
+                "error": {"code": "validation_error", "message": "Invalid request", "details": errs},
+                "request_id": request_id_var.get(),
+            },
+            status_code=422,
+        )
 
     @app.exception_handler(Exception)
     async def unhandled(_: Request, exc: Exception):
         log.exception("unhandled error")  # full trace in logs only — never returned to clients
-        return JSONResponse({"error": {"code": "internal_error", "message": "An internal error occurred."}, "request_id": request_id_var.get()}, status_code=500)
+        return JSONResponse(
+            {
+                "error": {"code": "internal_error", "message": "An internal error occurred."},
+                "request_id": request_id_var.get(),
+            },
+            status_code=500,
+        )
 
     app.include_router(core.router, prefix="/api/v1")
     app.include_router(domains.router, prefix="/api/v1")

@@ -94,7 +94,7 @@ class BaseConnector:
                 log.warning("%s network error (attempt %d): %s", self.info.key, attempt + 1, exc)
             else:
                 if resp.status_code == 429 or resp.status_code >= 500:
-                    retry_after = float(resp.headers.get("Retry-After", 2 ** attempt))
+                    retry_after = float(resp.headers.get("Retry-After", 2**attempt))
                     log.warning("%s HTTP %s, retrying in %.1fs", self.info.key, resp.status_code, retry_after)
                     time.sleep(min(retry_after, 30))
                     last_exc = ConnectorError(f"HTTP {resp.status_code}")
@@ -102,7 +102,7 @@ class BaseConnector:
                 if resp.status_code >= 400:
                     raise ConnectorError(f"{self.info.name} returned HTTP {resp.status_code} for {url}")
                 return resp
-            time.sleep(min(2 ** attempt, 20))
+            time.sleep(min(2**attempt, 20))
         raise ConnectorError(f"{self.info.name} unavailable after {self.max_retries} attempts: {last_exc}")
 
     def get_json(self, url: str, **kwargs: Any) -> Any:
