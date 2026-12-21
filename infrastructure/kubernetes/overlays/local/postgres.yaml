@@ -13,6 +13,8 @@ spec:
       labels: { app.kubernetes.io/name: postgres, app.kubernetes.io/part-of: terramind }
     spec:
       automountServiceAccountToken: false
+      # The postgres user of the image (999): the entrypoint then runs without root.
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: postgres
           image: postgis/postgis:16-3.4
@@ -26,6 +28,7 @@ spec:
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 1Gi }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           volumeMounts: [{ name: pgdata, mountPath: /var/lib/postgresql/data }]
   volumeClaimTemplates:
     - metadata: { name: pgdata }

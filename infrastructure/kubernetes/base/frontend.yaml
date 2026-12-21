@@ -11,17 +11,17 @@ spec:
       labels: { app.kubernetes.io/name: frontend, app.kubernetes.io/part-of: terramind }
     spec:
       automountServiceAccountToken: false
-      securityContext: { seccompProfile: { type: RuntimeDefault } }
+      securityContext: { runAsNonRoot: true, runAsUser: 101, runAsGroup: 101, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: frontend
           image: terramind/frontend
-          ports: [{ containerPort: 80, name: http }]
+          ports: [{ containerPort: 8080, name: http }]
           readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
           livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 20 }
           resources:
             requests: { cpu: 50m, memory: 64Mi }
             limits: { memory: 256Mi }
-          securityContext: { allowPrivilegeEscalation: false }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
 ---
 apiVersion: v1
 kind: Service
