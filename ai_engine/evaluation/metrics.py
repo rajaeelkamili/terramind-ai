@@ -53,7 +53,14 @@ def calibration_bins(y_true: np.ndarray, prob: np.ndarray, n_bins: int = 10) -> 
             continue
         conf, acc = float(prob[m].mean()), float(y_true[m].mean())
         ece += m.mean() * abs(conf - acc)
-        bins.append({"bin": b, "mean_predicted": round(conf, 4), "observed_frequency": round(acc, 4), "count": int(m.sum())})
+        bins.append(
+            {
+                "bin": b,
+                "mean_predicted": round(conf, 4),
+                "observed_frequency": round(acc, 4),
+                "count": int(m.sum()),
+            }
+        )
     return {"bins": bins, "ece": round(float(ece), 4)}
 
 
@@ -81,4 +88,9 @@ def forecast_metrics(y_true, y_pred) -> dict:
     t, p = np.asarray(y_true, float), np.asarray(y_pred, float)
     m = np.isfinite(t) & np.isfinite(p)
     e = p[m] - t[m]
-    return {"n": int(m.sum()), "mae": _r(np.mean(np.abs(e))), "rmse": _r(np.sqrt(np.mean(e**2))), "bias": _r(np.mean(e))}
+    return {
+        "n": int(m.sum()),
+        "mae": _r(np.mean(np.abs(e))),
+        "rmse": _r(np.sqrt(np.mean(e**2))),
+        "bias": _r(np.mean(e)),
+    }

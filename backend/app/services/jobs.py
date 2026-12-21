@@ -41,7 +41,11 @@ def _flood_experiment(p):
     from ai_engine.flood.experiment import run
 
     rep = run(p.get("area", "iriqui_2024"), n_folds=int(p.get("folds", 5)), quick=bool(p.get("quick", False)))
-    return {"run_id": rep["run_id"], "runtime_s": rep["runtime_s"], "early_xgb": rep["fusion"]["early (XGBoost)"]["pooled_oof"]}
+    return {
+        "run_id": rep["run_id"],
+        "runtime_s": rep["runtime_s"],
+        "early_xgb": rep["fusion"]["early (XGBoost)"]["pooled_oof"],
+    }
 
 
 def _regional_ingest(p):
@@ -81,8 +85,14 @@ def _vegetation(p):
 
 
 JOB_KINDS: dict[str, tuple[Callable[[dict], dict], str]] = {
-    "flood_ingest": (_flood_ingest, "Stream Sentinel-1/2, DEM, WorldCover, CHIRPS, POWER for a flood study area"),
-    "flood_experiment": (_flood_experiment, "Ablation + fusion experiments with spatial CV, SHAP, susceptibility map"),
+    "flood_ingest": (
+        _flood_ingest,
+        "Stream Sentinel-1/2, DEM, WorldCover, CHIRPS, POWER for a flood study area",
+    ),
+    "flood_experiment": (
+        _flood_experiment,
+        "Ablation + fusion experiments with spatial CV, SHAP, susceptibility map",
+    ),
     "regional_ingest": (_regional_ingest, "Regions, NASA POWER climate, FIRMS detections"),
     "firms_refresh": (_firms_refresh, "Refresh FIRMS 7-day detections snapshot"),
     "regional_analyses": (_analyses, "Recompute SPI, fire weather, forecast benchmark, NDVI trends"),
@@ -97,7 +107,9 @@ def _pool() -> ThreadPoolExecutor:
     global _executor
     with _lock:
         if _executor is None:
-            _executor = ThreadPoolExecutor(max_workers=get_settings().job_workers, thread_name_prefix="tm-job")
+            _executor = ThreadPoolExecutor(
+                max_workers=get_settings().job_workers, thread_name_prefix="tm-job"
+            )
         return _executor
 
 
@@ -135,7 +147,12 @@ def execute(job_id: int, worker: str | None = None) -> None:
         if job is None:
             return
         if job.status == "queued":
-            job.status, job.worker, job.started_at, job.progress = "running", worker, datetime.now(UTC), "running"
+            job.status, job.worker, job.started_at, job.progress = (
+                "running",
+                worker,
+                datetime.now(UTC),
+                "running",
+            )
             db.commit()
         kind, params = job.kind, dict(job.params or {})
     JOBS_RUNNING.inc()

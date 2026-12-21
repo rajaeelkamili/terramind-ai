@@ -14,7 +14,12 @@ def test_bbox_validation_accepts_morocco_and_rejects_inverted():
 
 
 def test_feature_collection_validation():
-    fc = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {}, "geometry": {"type": "Point", "coordinates": [-6.5, 30.0]}}]}
+    fc = {
+        "type": "FeatureCollection",
+        "features": [
+            {"type": "Feature", "properties": {}, "geometry": {"type": "Point", "coordinates": [-6.5, 30.0]}}
+        ],
+    }
     geo.validate_feature_collection(fc, ("Point",))
     with pytest.raises(geo.ValidationError):
         geo.validate_feature_collection(fc, ("Polygon",))

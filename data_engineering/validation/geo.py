@@ -62,5 +62,7 @@ def raster_quality(arr: np.ndarray, valid_range: tuple[float, float] | None = No
         q["out_of_range_fraction"] = round(oor.sum() / max(total, 1), 4)
     if finite.any():
         q.update(min=float(np.nanmin(a)), max=float(np.nanmax(a)), mean=float(np.nanmean(a)))
-    q["quality"] = "ok" if q["missing_fraction"] < 0.2 else ("degraded" if q["missing_fraction"] < 0.6 else "poor")
+    q["quality"] = (
+        "ok" if q["missing_fraction"] < 0.2 else ("degraded" if q["missing_fraction"] < 0.6 else "poor")
+    )
     return q

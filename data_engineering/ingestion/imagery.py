@@ -34,7 +34,9 @@ def _covers(item: StacItem, bbox) -> float:
 
 def search_s2(bbox, datetime_range: str, max_cloud: float = 20.0, limit: int = 200) -> list[StacItem]:
     with EarthSearchConnector() as es:
-        items = es.search("sentinel-2-l2a", bbox, datetime_range, limit=limit, query={"eo:cloud_cover": {"lt": max_cloud}})
+        items = es.search(
+            "sentinel-2-l2a", bbox, datetime_range, limit=limit, query={"eo:cloud_cover": {"lt": max_cloud}}
+        )
     items = [i for i in items if _covers(i, bbox) > 0]
     items.sort(key=lambda i: (i.cloud_cover or 0, i.datetime))
     return items
@@ -44,9 +46,14 @@ def s2_scale_offset(item: StacItem, band: str = "blue") -> tuple[float, float]:
     """Scale and offset to apply to the pixels of a scene, checked against the pixels themselves."""
     scale, declared = item.scale_offset(band)
     if math.isclose(scale, 1.0):  # catalogues without raster:bands → ESA L2A convention
-        scale, declared = 1e-4, (-0.1 if item.properties.get("s2:processing_baseline", "00") >= "04.00" else 0.0)
+        scale, declared = (
+            1e-4,
+            (-0.1 if item.properties.get("s2:processing_baseline", "00") >= "04.00" else 0.0),
+        )
     dark = scene_low_percentile(item.assets["blue"]) if declared else None
-    offset = resolve_boa_offset(item.id, declared, item.properties.get("earthsearch:boa_offset_applied"), dark)
+    offset = resolve_boa_offset(
+        item.id, declared, item.properties.get("earthsearch:boa_offset_applied"), dark
+    )
     log.info("%s: declared offset %s, blue p0.1 %s -> applied %s", item.id, declared, dark, offset)
     return scale, offset
 
@@ -122,7 +129,9 @@ def s2_composite(
     return comp, meta
 
 
-def s2_index_series(items: list[StacItem], grid: GridSpec, fn, bands: tuple[str, ...], workers: int = 4) -> list[tuple[str, np.ndarray]]:
+def s2_index_series(
+    items: list[StacItem], grid: GridSpec, fn, bands: tuple[str, ...], workers: int = 4
+) -> list[tuple[str, np.ndarray]]:
     """Compute an index per scene (cloud-masked) — used for historical water frequency and NDVI trends."""
     with ThreadPoolExecutor(workers) as ex:
         reads = list(ex.map(lambda it: (it, _read_s2_item(it, bands, grid)), items))

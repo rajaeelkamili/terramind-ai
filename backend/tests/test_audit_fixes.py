@@ -21,8 +21,16 @@ def test_region_name_uses_official_name(tmp_path, monkeypatch):
 
     regions = get_settings().data_dir / "regions"
     regions.mkdir(parents=True, exist_ok=True)
-    fc = {"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": None,
-          "properties": {"region_id": "beni-mellal-khenifra", "name": "Béni Mellal-Khénifra"}}]}
+    fc = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": None,
+                "properties": {"region_id": "beni-mellal-khenifra", "name": "Béni Mellal-Khénifra"},
+            }
+        ],
+    }
     (regions / "morocco_adm1.geojson").write_text(json.dumps(fc), encoding="utf-8")
     try:
         assert analytics.region_name("beni-mellal-khenifra") == "Béni Mellal-Khénifra"
@@ -33,10 +41,19 @@ def test_region_name_uses_official_name(tmp_path, monkeypatch):
 
 def test_mlflow_metrics_are_flattened():
     out: dict[str, float] = {}
-    tracking._flatten_metrics("", {"ablation/full (+historical)/xgboost": {"pooled_oof": {"pr_auc": 0.986, "n": 10, "flag": True}},
-                                   "climatology": {"mae": 19.2, "nan": float("nan")}}, out)
-    assert out == {"ablation/full_historical/xgboost.pooled_oof.pr_auc": 0.986, "ablation/full_historical/xgboost.pooled_oof.n": 10.0,
-                   "climatology.mae": 19.2}
+    tracking._flatten_metrics(
+        "",
+        {
+            "ablation/full (+historical)/xgboost": {"pooled_oof": {"pr_auc": 0.986, "n": 10, "flag": True}},
+            "climatology": {"mae": 19.2, "nan": float("nan")},
+        },
+        out,
+    )
+    assert out == {
+        "ablation/full_historical/xgboost.pooled_oof.pr_auc": 0.986,
+        "ablation/full_historical/xgboost.pooled_oof.n": 10.0,
+        "climatology.mae": 19.2,
+    }
 
 
 def test_mlflow_mirroring_disabled_without_uri(monkeypatch):

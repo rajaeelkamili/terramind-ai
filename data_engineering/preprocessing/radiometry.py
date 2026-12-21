@@ -25,7 +25,9 @@ class RadiometricOffsetError(RuntimeError):
     unreadable scenes, but must stop on this one."""
 
 
-def resolve_boa_offset(scene: str, declared: float, flag_removed: bool | None, dark_dn: float | None) -> float:
+def resolve_boa_offset(
+    scene: str, declared: float, flag_removed: bool | None, dark_dn: float | None
+) -> float:
     """Offset to add to ``DN × scale`` (0.0 when the archive already removed it).
 
     ``declared``: offset announced by the catalogue; ``flag_removed``: the archive's own statement, if any;
@@ -34,7 +36,9 @@ def resolve_boa_offset(scene: str, declared: float, flag_removed: bool | None, d
     if not declared:  # baseline < 04.00: there never was an offset
         return 0.0
     if dark_dn is None:
-        raise RadiometricOffsetError(f"{scene}: offset {declared} declared but no pixel statistic to check it")
+        raise RadiometricOffsetError(
+            f"{scene}: offset {declared} declared but no pixel statistic to check it"
+        )
     if dark_dn < REMOVED_BELOW:
         return 0.0
     if dark_dn > PRESENT_ABOVE and not flag_removed:

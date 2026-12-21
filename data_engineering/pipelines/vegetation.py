@@ -44,20 +44,43 @@ def run(area_key: str) -> dict:
         raise RuntimeError("fewer than 5 annual composites — trend analysis impossible")
     np.savez_compressed(out / "ndvi_annual.npz", **{str(k): v for k, v in ndvi_by_year.items()})
     for y, v in ndvi_by_year.items():
-        write_cog(out / "layers" / f"ndvi_{y}.tif", v, grid, tags={"layer": f"ndvi_{y}", "season": area.season})
-    manifest = {"area": area.__dict__ | {"bbox": list(area.bbox), "years": list(area.years)}, "grid": grid.to_dict(),
-                "bounds_wgs84": list(grid.bounds_wgs84()), "years": meta, "created_at": utcnow_iso(), "origin": "real"}
+        write_cog(
+            out / "layers" / f"ndvi_{y}.tif", v, grid, tags={"layer": f"ndvi_{y}", "season": area.season}
+        )
+    manifest = {
+        "area": area.__dict__ | {"bbox": list(area.bbox), "years": list(area.years)},
+        "grid": grid.to_dict(),
+        "bounds_wgs84": list(grid.bounds_wgs84()),
+        "years": meta,
+        "created_at": utcnow_iso(),
+        "origin": "real",
+    }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, default=str), encoding="utf-8")
     years = sorted(ndvi_by_year)
     Catalog().upsert(
         DatasetRecord(
-            id=f"land.{area.key}.ndvi_annual", name=f"Annual NDVI composites {years[0]}–{years[-1]} ({area.season})",
-            source="Copernicus Sentinel-2 L2A via Earth Search", source_url="https://earth-search.aws.element84.com/v1", origin="derived",
-            domain="land_degradation", format="COG GeoTIFF", license="Copernicus Sentinel data licence", acquired_at=utcnow_iso(),
-            observation_start=f"{years[0]}-{a}", observation_end=f"{years[-1]}-{b}", bbox=list(area.bbox),
-            spatial_resolution=f"{area.resolution_m:.0f} m", crs=grid.crs, files=[f"vegetation/{area.key}/layers/ndvi_{y}.tif" for y in years],
-            processing=[ProcessingStep("SCL cloud mask"), ProcessingStep("median of ≤4 scenes per season"), ProcessingStep("NDVI")],
-            quality={"years": len(years)}, notes="Same seasonal window each year to limit phenology effects.",
+            id=f"land.{area.key}.ndvi_annual",
+            name=f"Annual NDVI composites {years[0]}–{years[-1]} ({area.season})",
+            source="Copernicus Sentinel-2 L2A via Earth Search",
+            source_url="https://earth-search.aws.element84.com/v1",
+            origin="derived",
+            domain="land_degradation",
+            format="COG GeoTIFF",
+            license="Copernicus Sentinel data licence",
+            acquired_at=utcnow_iso(),
+            observation_start=f"{years[0]}-{a}",
+            observation_end=f"{years[-1]}-{b}",
+            bbox=list(area.bbox),
+            spatial_resolution=f"{area.resolution_m:.0f} m",
+            crs=grid.crs,
+            files=[f"vegetation/{area.key}/layers/ndvi_{y}.tif" for y in years],
+            processing=[
+                ProcessingStep("SCL cloud mask"),
+                ProcessingStep("median of ≤4 scenes per season"),
+                ProcessingStep("NDVI"),
+            ],
+            quality={"years": len(years)},
+            notes="Same seasonal window each year to limit phenology effects.",
         )
     )
     return {"years": years}

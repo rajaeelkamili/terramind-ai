@@ -82,7 +82,10 @@ def ingest_regions() -> dict:
             bbox=list(_fc_bounds(fc)),
             spatial_resolution="Vector (simplified)",
             files=["regions/morocco_adm1.geojson"],
-            processing=[ProcessingStep("simplified geometry from source"), ProcessingStep("slug region_id", {"n": len(fc["features"])})],
+            processing=[
+                ProcessingStep("simplified geometry from source"),
+                ProcessingStep("slug region_id", {"n": len(fc["features"])}),
+            ],
             quality={"features": len(fc["features"])},
             notes="Boundaries are reproduced as published by the source; they do not imply any position of the platform.",
         )
@@ -142,18 +145,33 @@ def ingest_climate(start_year: int = 1991) -> dict:
     )
     cat.upsert(
         DatasetRecord(
-            id="shared.climate.monthly", name="Regional monthly precipitation & temperature", files=["regions/climate_monthly.csv"],
-            observation_start=str(mdf.time.min())[:10], observation_end=str(mdf.time.max())[:10],
-            processing=[ProcessingStep("monthly point API"), ProcessingStep("mm/day → monthly total"), ProcessingStep("mean of sample points")],
-            quality={"rows": len(mdf), "missing_fraction": round(float(mdf.PRECIP_MM.isna().mean()), 4)}, **common,
+            id="shared.climate.monthly",
+            name="Regional monthly precipitation & temperature",
+            files=["regions/climate_monthly.csv"],
+            observation_start=str(mdf.time.min())[:10],
+            observation_end=str(mdf.time.max())[:10],
+            processing=[
+                ProcessingStep("monthly point API"),
+                ProcessingStep("mm/day → monthly total"),
+                ProcessingStep("mean of sample points"),
+            ],
+            quality={"rows": len(mdf), "missing_fraction": round(float(mdf.PRECIP_MM.isna().mean()), 4)},
+            **common,
         )
     )
     cat.upsert(
         DatasetRecord(
-            id="shared.climate.daily", name="Regional daily meteorology (last ~13 months)", files=["regions/climate_daily.csv"],
-            observation_start=str(ddf.time.min())[:10], observation_end=str(ddf.time.max())[:10],
+            id="shared.climate.daily",
+            name="Regional daily meteorology (last ~13 months)",
+            files=["regions/climate_daily.csv"],
+            observation_start=str(ddf.time.min())[:10],
+            observation_end=str(ddf.time.max())[:10],
             processing=[ProcessingStep("daily point API"), ProcessingStep("mean of sample points")],
-            quality={"rows": len(ddf), "missing_fraction": round(float(ddf.isna().mean(numeric_only=True).mean()), 4)}, **common,
+            quality={
+                "rows": len(ddf),
+                "missing_fraction": round(float(ddf.isna().mean(numeric_only=True).mean()), 4),
+            },
+            **common,
         )
     )
     return {"monthly_rows": len(mdf), "daily_rows": len(ddf)}
@@ -186,15 +204,27 @@ def ingest_firms() -> dict:
         )
     out = data_dir() / "regions" / "firms_recent.geojson"
     acquired = utcnow_iso()
-    out.write_text(json.dumps({"type": "FeatureCollection", "features": feats, "acquired_at": acquired}), encoding="utf-8")
+    out.write_text(
+        json.dumps({"type": "FeatureCollection", "features": feats, "acquired_at": acquired}),
+        encoding="utf-8",
+    )
     times = [f["properties"]["acq_datetime"] for f in feats]
     Catalog().upsert(
         DatasetRecord(
-            id="fire.firms.recent", name="NASA FIRMS active-fire detections (last 7 days at acquisition)",
-            source="NASA LANCE FIRMS public feeds (VIIRS NOAA-20/21, S-NPP, MODIS)", source_url="https://firms.modaps.eosdis.nasa.gov/",
-            origin="observed", domain="fire", format="GeoJSON", license="NASA open data — acknowledge LANCE FIRMS", acquired_at=acquired,
-            observation_start=min(times)[:10] if times else None, observation_end=max(times)[:10] if times else None,
-            bbox=list(_fc_bounds(fc)), spatial_resolution="375 m (VIIRS) / 1 km (MODIS)", files=["regions/firms_recent.geojson"],
+            id="fire.firms.recent",
+            name="NASA FIRMS active-fire detections (last 7 days at acquisition)",
+            source="NASA LANCE FIRMS public feeds (VIIRS NOAA-20/21, S-NPP, MODIS)",
+            source_url="https://firms.modaps.eosdis.nasa.gov/",
+            origin="observed",
+            domain="fire",
+            format="GeoJSON",
+            license="NASA open data — acknowledge LANCE FIRMS",
+            acquired_at=acquired,
+            observation_start=min(times)[:10] if times else None,
+            observation_end=max(times)[:10] if times else None,
+            bbox=list(_fc_bounds(fc)),
+            spatial_resolution="375 m (VIIRS) / 1 km (MODIS)",
+            files=["regions/firms_recent.geojson"],
             processing=[ProcessingStep("bbox filter"), ProcessingStep("point-in-region join")],
             quality={"detections": len(feats), "feed_errors": df.attrs.get("errors", [])},
             notes="Thermal anomalies, not confirmed wildfires. Snapshot at acquisition time — not a live feed.",

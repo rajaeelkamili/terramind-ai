@@ -8,7 +8,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl libexpat1 
 WORKDIR /app
 COPY backend/requirements.txt backend/requirements-ml.txt backend/
 # rasterio / shapely / pyproj wheels bundle GDAL, GEOS and PROJ — no system GDAL needed.
-RUN pip install -r backend/requirements.txt
+# The libraries' own test suites are never run in the image: removing them in the same layer saves space.
+RUN pip install -r backend/requirements.txt \
+ && find /usr/local/lib/python3.12/site-packages -mindepth 2 -type d -name tests -prune -exec rm -rf {} +
 ARG WITH_TORCH=false
 RUN if [ "$WITH_TORCH" = "true" ]; then pip install -r backend/requirements-ml.txt --index-url https://download.pytorch.org/whl/cpu; fi
 COPY data_engineering data_engineering

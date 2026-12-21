@@ -10,7 +10,15 @@ from app.main import create_app  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 with TestClient(create_app()) as c:
-    for path in ("/api/v1/health", "/api/v1/datasets", "/api/v1/datasets/sources", "/api/v1/regions", "/api/v1/models", "/api/v1/maps/layers", "/api/v1/insights"):
+    for path in (
+        "/api/v1/health",
+        "/api/v1/datasets",
+        "/api/v1/datasets/sources",
+        "/api/v1/regions",
+        "/api/v1/models",
+        "/api/v1/maps/layers",
+        "/api/v1/insights",
+    ):
         r = c.get(path)
         print(f"{r.status_code} {path}")
         assert r.status_code == 200, r.text

@@ -14,7 +14,9 @@ class SatelliteObservation(Base):
     collection: Mapped[str] = mapped_column(String(64), index=True)
     acquired_at: Mapped[str] = mapped_column(String(40))
     cloud_cover: Mapped[float | None] = mapped_column(Float, nullable=True)
-    dataset_id: Mapped[str | None] = mapped_column(ForeignKey("datasets.id", ondelete="SET NULL"), nullable=True)
+    dataset_id: Mapped[str | None] = mapped_column(
+        ForeignKey("datasets.id", ondelete="SET NULL"), nullable=True
+    )
     properties: Mapped[dict] = mapped_column(JSON, default=dict)
 
 

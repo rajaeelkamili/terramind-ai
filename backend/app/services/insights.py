@@ -15,8 +15,17 @@ from .analytics import NotAvailable
 
 
 def _ins(kind, domain, title, statement, evidence, sources, caveat="", severity="info", region=None):
-    return {"type": kind, "domain": domain, "title": title, "statement": statement, "evidence": evidence, "source_datasets": sources,
-            "caveat": caveat, "severity": severity, "region_id": region}
+    return {
+        "type": kind,
+        "domain": domain,
+        "title": title,
+        "statement": statement,
+        "evidence": evidence,
+        "source_datasets": sources,
+        "caveat": caveat,
+        "severity": severity,
+        "region_id": region,
+    }
 
 
 def generate() -> dict:
@@ -24,16 +33,39 @@ def generate() -> dict:
     # drought
     try:
         d = analytics.drought()
-        ranked = sorted(((rid, r["spi3"]["value"]) for rid, r in d["regions"].items() if r["spi3"]["value"] is not None), key=lambda t: t[1])
+        ranked = sorted(
+            ((rid, r["spi3"]["value"]) for rid, r in d["regions"].items() if r["spi3"]["value"] is not None),
+            key=lambda t: t[1],
+        )
         for rid, v in ranked[:3]:
             r = d["regions"][rid]
             if v <= -1.0:
-                out.append(_ins("indicator", "drought", f"Precipitation deficit — {analytics.region_name(rid)}", f"SPI-3 for the 3 months ending {r['spi3']['month'][:7]} is {v:+.2f} ({r['spi3']['class']}).",
-                                {"spi3": v, "spi12": r["spi12"]["value"], "month": r["spi3"]["month"]}, d["source_datasets"],
-                                "Regional mean of reanalysis points; not station data.", "warning" if v > -1.5 else "critical", rid))
+                out.append(
+                    _ins(
+                        "indicator",
+                        "drought",
+                        f"Precipitation deficit — {analytics.region_name(rid)}",
+                        f"SPI-3 for the 3 months ending {r['spi3']['month'][:7]} is {v:+.2f} ({r['spi3']['class']}).",
+                        {"spi3": v, "spi12": r["spi12"]["value"], "month": r["spi3"]["month"]},
+                        d["source_datasets"],
+                        "Regional mean of reanalysis points; not station data.",
+                        "warning" if v > -1.5 else "critical",
+                        rid,
+                    )
+                )
         wet = [t for t in ranked if t[1] >= 1.0]
         for rid, v in wet[:2]:
-            out.append(_ins("indicator", "drought", f"Wetter than normal — {analytics.region_name(rid)}", f"SPI-3 is {v:+.2f} ({d['regions'][rid]['spi3']['class']}).", {"spi3": v}, d["source_datasets"], region=rid))
+            out.append(
+                _ins(
+                    "indicator",
+                    "drought",
+                    f"Wetter than normal — {analytics.region_name(rid)}",
+                    f"SPI-3 is {v:+.2f} ({d['regions'][rid]['spi3']['class']}).",
+                    {"spi3": v},
+                    d["source_datasets"],
+                    region=rid,
+                )
+            )
     except NotAvailable:
         unavailable.append("drought indicators")
     # fire
@@ -42,16 +74,39 @@ def generate() -> dict:
         fi = f["firms"]
         if fi["detections"]:
             top = max(fi["by_region"].items(), key=lambda kv: kv[1])
-            out.append(_ins("observation", "fire", "Satellite thermal anomalies (7-day snapshot)",
-                            f"{fi['detections']} FIRMS detections between {fi['first'][:10]} and {fi['last'][:10]}; most in {top[0]} ({top[1]}).",
-                            {"detections": fi["detections"], "by_region": fi["by_region"], "acquired_at": fi["acquired_at"]}, ["fire.firms.recent"],
-                            "Thermal anomalies are not confirmed wildfires; snapshot at acquisition time."))
-        hot = sorted(((rid, r["hdw_percentile_in_record"]) for rid, r in f["regions"].items()), key=lambda t: -t[1])[:2]
+            out.append(
+                _ins(
+                    "observation",
+                    "fire",
+                    "Satellite thermal anomalies (7-day snapshot)",
+                    f"{fi['detections']} FIRMS detections between {fi['first'][:10]} and {fi['last'][:10]}; most in {top[0]} ({top[1]}).",
+                    {
+                        "detections": fi["detections"],
+                        "by_region": fi["by_region"],
+                        "acquired_at": fi["acquired_at"],
+                    },
+                    ["fire.firms.recent"],
+                    "Thermal anomalies are not confirmed wildfires; snapshot at acquisition time.",
+                )
+            )
+        hot = sorted(
+            ((rid, r["hdw_percentile_in_record"]) for rid, r in f["regions"].items()), key=lambda t: -t[1]
+        )[:2]
         for rid, p in hot:
             if p >= 80:
-                out.append(_ins("indicator", "fire", f"Elevated fire-weather — {analytics.region_name(rid)}", f"7-day mean Hot-Dry-Windy proxy is at the {p:.0f}th percentile of the ingested record.",
-                                {"hdw_last7_mean": f["regions"][rid]["hdw_last7_mean"], "percentile": p}, ["shared.climate.daily"],
-                                "Short (~13-month) reference record; weather conditions only, not a fire prediction.", "warning", rid))
+                out.append(
+                    _ins(
+                        "indicator",
+                        "fire",
+                        f"Elevated fire-weather — {analytics.region_name(rid)}",
+                        f"7-day mean Hot-Dry-Windy proxy is at the {p:.0f}th percentile of the ingested record.",
+                        {"hdw_last7_mean": f["regions"][rid]["hdw_last7_mean"], "percentile": p},
+                        ["shared.climate.daily"],
+                        "Short (~13-month) reference record; weather conditions only, not a fire prediction.",
+                        "warning",
+                        rid,
+                    )
+                )
     except NotAvailable:
         unavailable.append("fire indicators")
     # flood
@@ -60,49 +115,112 @@ def generate() -> dict:
             m = analytics.flood_manifest(a["key"])
             pw = m["steps"].get("post_event_water", {})
             if pw.get("status") == "ok":
-                out.append(_ins("observation", "flood", f"Observed water — {a['name']}",
-                                f"Sentinel-2 shows {pw['water_area_km2']} km² of open water in {a['name']} ({', '.join(pw['dates'][:2])}).",
-                                {"water_area_km2": pw["water_area_km2"], "dates": pw["dates"]}, [f"flood.{a['key']}.post_water"],
-                                "Optical water mask; cloud-covered pixels excluded.", region=None))
+                out.append(
+                    _ins(
+                        "observation",
+                        "flood",
+                        f"Observed water — {a['name']}",
+                        f"Sentinel-2 shows {pw['water_area_km2']} km² of open water in {a['name']} ({', '.join(pw['dates'][:2])}).",
+                        {"water_area_km2": pw["water_area_km2"], "dates": pw["dates"]},
+                        [f"flood.{a['key']}.post_water"],
+                        "Optical water mask; cloud-covered pixels excluded.",
+                        region=None,
+                    )
+                )
             agr = m["steps"].get("cross_sensor_agreement")
             if agr and agr.get("iou_s2_vs_s1") is not None:
-                out.append(_ins("experiment", "flood", "Cross-sensor agreement (Sentinel-2 vs Sentinel-1)",
-                                f"Water maps from optical and radar sensors overlap with IoU {agr['iou_s2_vs_s1']:.2f} ({agr['s2_water_km2']} vs {agr['s1_water_km2']} km²).",
-                                agr, [f"flood.{a['key']}.post_water", f"flood.{a['key']}.s1_water"], agr["note"]))
+                out.append(
+                    _ins(
+                        "experiment",
+                        "flood",
+                        "Cross-sensor agreement (Sentinel-2 vs Sentinel-1)",
+                        f"Water maps from optical and radar sensors overlap with IoU {agr['iou_s2_vs_s1']:.2f} ({agr['s2_water_km2']} vs {agr['s1_water_km2']} km²).",
+                        agr,
+                        [f"flood.{a['key']}.post_water", f"flood.{a['key']}.s1_water"],
+                        agr["note"],
+                    )
+                )
             rep = analytics.flood_report(a["key"])
             abl = rep["ablation"]
-            seq = [k for k in ("satellite", "satellite+meteorological", "satellite+meteorological+geospatial", "full (+historical)") if k in abl]
+            seq = [
+                k
+                for k in (
+                    "satellite",
+                    "satellite+meteorological",
+                    "satellite+meteorological+geospatial",
+                    "full (+historical)",
+                )
+                if k in abl
+            ]
             if len(seq) >= 2:
                 vals = [(k, abl[k]["xgboost"]["pooled_oof"]["pr_auc"]) for k in seq]
                 txt = " → ".join(f"{k}: {v:.3f}" for k, v in vals)
-                out.append(_ins("experiment", "flood", "Does multimodal fusion help? (spatial CV)", f"PR-AUC by modality set (XGBoost, spatial block CV): {txt}.",
-                                {"pr_auc": dict(vals), "prevalence": rep["data"]["prevalence"]}, [f"flood.{a['key']}.*"],
-                                "One event, one area: evidence of within-area generalisation only."))
+                out.append(
+                    _ins(
+                        "experiment",
+                        "flood",
+                        "Does multimodal fusion help? (spatial CV)",
+                        f"PR-AUC by modality set (XGBoost, spatial block CV): {txt}.",
+                        {"pr_auc": dict(vals), "prevalence": rep["data"]["prevalence"]},
+                        [f"flood.{a['key']}.*"],
+                        "One event, one area: evidence of within-area generalisation only.",
+                    )
+                )
             top = rep["explainability"]["modality_importance"]
-            out.append(_ins("model_estimate", "flood", "Which modalities drive the flood model?",
-                            "Mean |SHAP| by modality: " + ", ".join(f"{k} {v:.3f}" for k, v in sorted(top.items(), key=lambda kv: -kv[1])) + ".",
-                            top, [f"flood.{a['key']}.*"], "Importance ≠ causality; correlated features share credit."))
+            out.append(
+                _ins(
+                    "model_estimate",
+                    "flood",
+                    "Which modalities drive the flood model?",
+                    "Mean |SHAP| by modality: "
+                    + ", ".join(f"{k} {v:.3f}" for k, v in sorted(top.items(), key=lambda kv: -kv[1]))
+                    + ".",
+                    top,
+                    [f"flood.{a['key']}.*"],
+                    "Importance ≠ causality; correlated features share credit.",
+                )
+            )
         except NotAvailable:
             unavailable.append(f"flood model for {a['key']}")
     # land degradation
     try:
         for s in analytics.land():
             ak = s["area_km2"]
-            out.append(_ins("indicator", "land_degradation", f"Vegetation trend screening — {s['area']['name']}",
-                            f"Of {ak['analysed_vegetated']} km² of land vegetated at least once, {ak['persistent_decline']} km² show a significant NDVI decline and {ak['greening']} km² significant greening ({s['years'][0]}–{s['years'][-1]}).",
-                            ak, [f"land.{s['key']}.ndvi_annual"], s["interpretation_caveats"][0]))
+            out.append(
+                _ins(
+                    "indicator",
+                    "land_degradation",
+                    f"Vegetation trend screening — {s['area']['name']}",
+                    f"Of {ak['analysed_vegetated']} km² of land vegetated at least once, {ak['persistent_decline']} km² show a significant NDVI decline and {ak['greening']} km² significant greening ({s['years'][0]}–{s['years'][-1]}).",
+                    ak,
+                    [f"land.{s['key']}.ndvi_annual"],
+                    s["interpretation_caveats"][0],
+                )
+            )
     except NotAvailable:
         unavailable.append("land degradation")
     try:
         fc = analytics.forecast()
-        out.append(_ins("experiment", "drought", "Can ML forecast monthly rainfall better than climatology?",
-                        f"On a {fc['split']['test_months']}-month hold-out, the best model ({fc['best_model']}) improves MAE by "
-                        f"{fc['mae_skill_vs_climatology'][fc['best_model']] * 100:.1f}% over climatology.", fc["metrics"], fc["source_datasets"],
-                        "Marginal skill: monthly rainfall is dominated by weather noise."))
+        out.append(
+            _ins(
+                "experiment",
+                "drought",
+                "Can ML forecast monthly rainfall better than climatology?",
+                f"On a {fc['split']['test_months']}-month hold-out, the best model ({fc['best_model']}) improves MAE by "
+                f"{fc['mae_skill_vs_climatology'][fc['best_model']] * 100:.1f}% over climatology.",
+                fc["metrics"],
+                fc["source_datasets"],
+                "Marginal skill: monthly rainfall is dominated by weather noise.",
+            )
+        )
     except NotAvailable:
         unavailable.append("forecast benchmark")
-    return {"generated_at": datetime.now(UTC).isoformat(timespec="seconds"), "method": "deterministic templates over stored platform results (no generative model)",
-            "insights": out, "unavailable": unavailable}
+    return {
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "method": "deterministic templates over stored platform results (no generative model)",
+        "insights": out,
+        "unavailable": unavailable,
+    }
 
 
 def build_report(scope: str, scope_id: str) -> dict:
@@ -112,29 +230,74 @@ def build_report(scope: str, scope_id: str) -> dict:
         man = analytics.flood_manifest(scope_id)
         rep = analytics.flood_report(scope_id)
         sections = [
-            {"heading": "Scope", "body": f"{man['area']['name']} — {man['area'].get('event', '')}", "type": "context"},
-            {"heading": "Observed evidence", "type": "observation",
-             "items": {k: v for k, v in man["steps"].items() if k in ("post_event_water", "cross_sensor_agreement")}},
-            {"heading": "Model results (spatial cross-validation)", "type": "experiment",
-             "items": {k: v["xgboost"]["pooled_oof"] for k, v in rep["ablation"].items()} | {f"fusion: {k}": v["pooled_oof"] for k, v in rep["fusion"].items()}},
-            {"heading": "Explainability", "type": "model_estimate", "items": rep["explainability"]["modality_importance"]},
+            {
+                "heading": "Scope",
+                "body": f"{man['area']['name']} — {man['area'].get('event', '')}",
+                "type": "context",
+            },
+            {
+                "heading": "Observed evidence",
+                "type": "observation",
+                "items": {
+                    k: v
+                    for k, v in man["steps"].items()
+                    if k in ("post_event_water", "cross_sensor_agreement")
+                },
+            },
+            {
+                "heading": "Model results (spatial cross-validation)",
+                "type": "experiment",
+                "items": {k: v["xgboost"]["pooled_oof"] for k, v in rep["ablation"].items()}
+                | {f"fusion: {k}": v["pooled_oof"] for k, v in rep["fusion"].items()},
+            },
+            {
+                "heading": "Explainability",
+                "type": "model_estimate",
+                "items": rep["explainability"]["modality_importance"],
+            },
             {"heading": "Limitations", "type": "limitations", "items": rep["limitations"]},
         ]
-        return {"title": f"Flood intelligence report — {man['area']['name']}", "generated_at": now, "scope": scope, "scope_id": scope_id,
-                "origin": rep["origin"], "model_version": f"flood-susceptibility-xgb@{scope_id}", "run_id": rep["run_id"], "sections": sections}
+        return {
+            "title": f"Flood intelligence report — {man['area']['name']}",
+            "generated_at": now,
+            "scope": scope,
+            "scope_id": scope_id,
+            "origin": rep["origin"],
+            "model_version": f"flood-susceptibility-xgb@{scope_id}",
+            "run_id": rep["run_id"],
+            "sections": sections,
+        }
     if scope == "region":
         d, f = analytics.drought(), analytics.fire()
         if scope_id not in d["regions"]:
             raise NotAvailable(f"region {scope_id}")
         r, fr = d["regions"][scope_id], f["regions"].get(scope_id, {})
         sections = [
-            {"heading": "Drought indicators", "type": "indicator", "items": {"spi3": r["spi3"], "spi12": r["spi12"], "temp_anomaly_c": r["temp_anomaly_c"]}},
-            {"heading": "Fire weather & detections", "type": "indicator",
-             "items": {"hdw_last7_mean": fr.get("hdw_last7_mean"), "hdw_percentile_in_record": fr.get("hdw_percentile_in_record"),
-                       "firms_detections_7d": f["firms"]["by_region"].get(scope_id, 0), "firms_acquired_at": f["firms"]["acquired_at"]}},
+            {
+                "heading": "Drought indicators",
+                "type": "indicator",
+                "items": {"spi3": r["spi3"], "spi12": r["spi12"], "temp_anomaly_c": r["temp_anomaly_c"]},
+            },
+            {
+                "heading": "Fire weather & detections",
+                "type": "indicator",
+                "items": {
+                    "hdw_last7_mean": fr.get("hdw_last7_mean"),
+                    "hdw_percentile_in_record": fr.get("hdw_percentile_in_record"),
+                    "firms_detections_7d": f["firms"]["by_region"].get(scope_id, 0),
+                    "firms_acquired_at": f["firms"]["acquired_at"],
+                },
+            },
             {"heading": "Methods", "type": "context", "items": {"drought": d["method"], "fire": f["method"]}},
             {"heading": "Limitations", "type": "limitations", "items": d["limitations"] + f["limitations"]},
         ]
-        return {"title": f"Regional environmental report — {analytics.region_name(scope_id)}", "generated_at": now, "scope": scope, "scope_id": scope_id, "origin": "derived",
-                "source_datasets": d["source_datasets"] + f["source_datasets"], "sections": sections}
+        return {
+            "title": f"Regional environmental report — {analytics.region_name(scope_id)}",
+            "generated_at": now,
+            "scope": scope,
+            "scope_id": scope_id,
+            "origin": "derived",
+            "source_datasets": d["source_datasets"] + f["source_datasets"],
+            "sections": sections,
+        }
     raise ValueError("scope must be 'region' or 'flood_area'")

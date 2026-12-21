@@ -20,13 +20,28 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "backend")]
 
 REAL_STEPS = [
-    ("regional ingest (boundaries, NASA POWER climate, FIRMS)", [sys.executable, "-m", "data_engineering.pipelines.regional"]),
-    ("regional analyses (SPI, fire weather, forecast benchmark)", [sys.executable, "-m", "ai_engine.analyses", "drought"]),
+    (
+        "regional ingest (boundaries, NASA POWER climate, FIRMS)",
+        [sys.executable, "-m", "data_engineering.pipelines.regional"],
+    ),
+    (
+        "regional analyses (SPI, fire weather, forecast benchmark)",
+        [sys.executable, "-m", "ai_engine.analyses", "drought"],
+    ),
     ("", [sys.executable, "-m", "ai_engine.analyses", "fire"]),
     ("", [sys.executable, "-m", "ai_engine.analyses", "forecast"]),
-    ("flood case study ingest (Sentinel-1/2, DEM, WorldCover, CHIRPS, POWER)", [sys.executable, "-m", "data_engineering.pipelines.flood_event", "--area", "iriqui_2024"]),
-    ("flood multimodal experiment (ablation, fusion, SHAP)", [sys.executable, "-m", "ai_engine.flood.experiment", "--area", "iriqui_2024"]),
-    ("vegetation composites 2017–2025 (Drâa)", [sys.executable, "-m", "data_engineering.pipelines.vegetation"]),
+    (
+        "flood case study ingest (Sentinel-1/2, DEM, WorldCover, CHIRPS, POWER)",
+        [sys.executable, "-m", "data_engineering.pipelines.flood_event", "--area", "iriqui_2024"],
+    ),
+    (
+        "flood multimodal experiment (ablation, fusion, SHAP)",
+        [sys.executable, "-m", "ai_engine.flood.experiment", "--area", "iriqui_2024"],
+    ),
+    (
+        "vegetation composites 2017–2025 (Drâa)",
+        [sys.executable, "-m", "data_engineering.pipelines.vegetation"],
+    ),
     ("land-degradation trend analysis", [sys.executable, "-m", "ai_engine.analyses", "land"]),
 ]
 

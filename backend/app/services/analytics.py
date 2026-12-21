@@ -36,12 +36,22 @@ def flood_areas() -> list[dict]:
             continue
         key = m["area"]["key"]
         rep_p = s.artifacts_dir / "flood" / key / "report.json"
-        out.append({
-            "key": key, "name": m["area"]["name"], "event": m["area"].get("event"), "event_date": m["area"].get("event_date"),
-            "bbox": m["area"]["bbox"], "bounds_wgs84": m["bounds_wgs84"], "origin": m.get("origin", "real"),
-            "resolution_m": m["grid"]["transform"][0], "steps": {k: v.get("status") for k, v in m["steps"].items()},
-            "has_model": files.signature(rep_p) is not None, "created_at": m["created_at"], "references": m["area"].get("references", []),
-        })
+        out.append(
+            {
+                "key": key,
+                "name": m["area"]["name"],
+                "event": m["area"].get("event"),
+                "event_date": m["area"].get("event_date"),
+                "bbox": m["area"]["bbox"],
+                "bounds_wgs84": m["bounds_wgs84"],
+                "origin": m.get("origin", "real"),
+                "resolution_m": m["grid"]["transform"][0],
+                "steps": {k: v.get("status") for k, v in m["steps"].items()},
+                "has_model": files.signature(rep_p) is not None,
+                "created_at": m["created_at"],
+                "references": m["area"].get("references", []),
+            }
+        )
     return out
 
 
@@ -88,9 +98,18 @@ def flood_inspect(area: str, lon: float, lat: float) -> dict:
         return round(v, 4) if np.isfinite(v) else None
 
     out: dict = {
-        "inside": True, "lon": lon, "lat": lat, "pixel": {"row": r, "col": c, "size_m": st.grid.res}, "origin": st.origin,
-        "observations": {"post_event_water": val("post_water"), "pre_event_water": val("pre_water"), "newly_inundated": val("flood_label"),
-                         "post_event_sar_water": val("post_s1_water"), "landcover_code": val("landcover_code")},
+        "inside": True,
+        "lon": lon,
+        "lat": lat,
+        "pixel": {"row": r, "col": c, "size_m": st.grid.res},
+        "origin": st.origin,
+        "observations": {
+            "post_event_water": val("post_water"),
+            "pre_event_water": val("pre_water"),
+            "newly_inundated": val("flood_label"),
+            "post_event_sar_water": val("post_s1_water"),
+            "landcover_code": val("landcover_code"),
+        },
         "inputs": {m: {f: val(f) for f in st.features(m)} for m in st.available_modalities()},
     }
     missing = [f"{m}.{k}" for m, d in out["inputs"].items() for k, v in d.items() if v is None]
@@ -107,16 +126,27 @@ def flood_inspect(area: str, lon: float, lat: float) -> dict:
         dm = DMatrix(x, feature_names=feats)
         contrib = bst.predict(dm, pred_contribs=True)[0]
         prob = float(bst.predict(dm)[0])
-        contribs = sorted(({"feature": f, "modality": st.modality_of.get(f), "value": None if not np.isfinite(x[0, i]) else round(float(x[0, i]), 4),
-                            "shap_logit": round(float(contrib[i]), 4)} for i, f in enumerate(feats)), key=lambda d: -abs(d["shap_logit"]))
+        contribs = sorted(
+            (
+                {
+                    "feature": f,
+                    "modality": st.modality_of.get(f),
+                    "value": None if not np.isfinite(x[0, i]) else round(float(x[0, i]), 4),
+                    "shap_logit": round(float(contrib[i]), 4),
+                }
+                for i, f in enumerate(feats)
+            ),
+            key=lambda d: -abs(d["shap_logit"]),
+        )
         out["model"] = {
-            "model_version": f"flood-susceptibility-xgb@{area}", "run_id": rep["run_id"],
+            "model_version": f"flood-susceptibility-xgb@{area}",
+            "run_id": rep["run_id"],
             "in_sample_probability": round(prob, 4),
             "out_of_fold_probability": None,
             "base_logit": round(float(contrib[-1]), 4),
             "top_contributions": contribs[:8],
             "note": "SHAP values are contributions to the log-odds of the final model. The in-sample probability comes from a model that saw this "
-                    "area during training; the out-of-fold probability is the validated estimate.",
+            "area during training; the out-of-fold probability is the validated estimate.",
         }
         if sus_p.exists():
             import rasterio
@@ -154,7 +184,11 @@ def regions_map_json() -> bytes:
     The largest response of the API and the same for everyone, so it is encoded once per version of its sources."""
     s = get_settings()
     regional = s.artifacts_dir / "regional"
-    sources = (s.data_dir / "regions" / "morocco_adm1.geojson", regional / "drought.json", regional / "fire.json")
+    sources = (
+        s.data_dir / "regions" / "morocco_adm1.geojson",
+        regional / "drought.json",
+        regional / "fire.json",
+    )
     return _regions_map_json(tuple(files.signature(p) for p in sources))
 
 
@@ -175,13 +209,19 @@ def _regions_map_json(versions: tuple[files.Signature | None, ...]) -> bytes:
         p = {k: v for k, v in feat["properties"].items() if k != "sample_points"}
         rid = p["region_id"]
         if rid in d:
-            p["spi3"], p["spi3_class"], p["spi3_month"] = d[rid]["spi3"]["value"], d[rid]["spi3"]["class"], d[rid]["spi3"]["month"]
+            p["spi3"], p["spi3_class"], p["spi3_month"] = (
+                d[rid]["spi3"]["value"],
+                d[rid]["spi3"]["class"],
+                d[rid]["spi3"]["month"],
+            )
             p["spi12"], p["temp_anomaly_c"] = d[rid]["spi12"]["value"], d[rid]["temp_anomaly_c"]
         if rid in fr:
             p["hdw_percentile"] = fr[rid]["hdw_percentile_in_record"]
         p["firms_7d"] = by.get(rid, 0)
         features.append(feat | {"properties": p})
-    return json.dumps(fc | {"features": features}, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+    return json.dumps(
+        fc | {"features": features}, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+    ).encode("utf-8")
 
 
 @lru_cache(maxsize=2)

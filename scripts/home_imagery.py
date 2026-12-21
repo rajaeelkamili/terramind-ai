@@ -25,10 +25,22 @@ SIZE = 1000  # pixels
 
 # name: (scene before, scene after, centre x, centre y in the scene's UTM zone, side in km)
 PAIRS = {
-    "drought": ("S2B_29SPR_20170904_0_L2A", "S2A_29SPR_20240912_0_L2A", 634400, 3590400, 17.0),  # Al Massira reservoir
+    "drought": (
+        "S2B_29SPR_20170904_0_L2A",
+        "S2A_29SPR_20240912_0_L2A",
+        634400,
+        3590400,
+        17.0,
+    ),  # Al Massira reservoir
     "fire": ("S2B_30STE_20220710_0_L2A", "S2A_30STE_20220715_0_L2A", 287500, 3904000, 20.0),  # western Rif
     "flood": ("S2A_29RQP_20240830_0_L2A", "S2A_29RQP_20241029_0_L2A", 739700, 3300200, 15.0),  # Lake Iriqui
-    "land": ("S2A_30RTU_20180504_0_L2A", "S2B_30RTU_20250502_0_L2A", 228100, 3358300, 6.4),  # Draa palm groves, Zagora
+    "land": (
+        "S2A_30RTU_20180504_0_L2A",
+        "S2B_30RTU_20250502_0_L2A",
+        228100,
+        3358300,
+        6.4,
+    ),  # Draa palm groves, Zagora
 }
 
 
@@ -51,7 +63,9 @@ def read_item(scene: str) -> dict:
 def read_band(href: str, x: float, y: float, half: float) -> np.ndarray:
     with rasterio.open(href) as ds:
         win = from_bounds(x - half, y - half, x + half, y + half, ds.transform)
-        return ds.read(1, window=win, out_shape=(SIZE, SIZE), resampling=rasterio.enums.Resampling.cubic).astype("float32")
+        return ds.read(
+            1, window=win, out_shape=(SIZE, SIZE), resampling=rasterio.enums.Resampling.cubic
+        ).astype("float32")
 
 
 def darkest(href: str) -> float:
@@ -90,7 +104,9 @@ def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"):
         for name, (before, after, x, y, km) in PAIRS.items():
-            for when, img in zip(("before", "after"), tone([reflectance(s, x, y, km) for s in (before, after)]), strict=True):
+            for when, img in zip(
+                ("before", "after"), tone([reflectance(s, x, y, km) for s in (before, after)]), strict=True
+            ):
                 path = out / f"{name}-{when}.webp"
                 Image.fromarray(img).save(path, quality=80, method=6)
                 print(path.name, path.stat().st_size // 1024, "KB")

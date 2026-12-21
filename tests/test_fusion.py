@@ -13,9 +13,14 @@ def _data(n=3000, seed=0):
     return {"satellite": a.astype("float32"), "meteorological": b.astype("float32")}, y
 
 
-@pytest.mark.parametrize("model", [EarlyFusion(["satellite", "meteorological"], base="logreg"),
-                                   LateFusion(["satellite", "meteorological"], base="logreg", combiner="mean"),
-                                   LateFusion(["satellite", "meteorological"], base="logreg", combiner="stacking")])
+@pytest.mark.parametrize(
+    "model",
+    [
+        EarlyFusion(["satellite", "meteorological"], base="logreg"),
+        LateFusion(["satellite", "meteorological"], base="logreg", combiner="mean"),
+        LateFusion(["satellite", "meteorological"], base="logreg", combiner="stacking"),
+    ],
+)
 def test_fusion_models_produce_valid_probabilities(model):
     X, y = _data()
     p = model.fit(X, y).predict_proba(X)

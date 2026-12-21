@@ -24,7 +24,9 @@ log = logging.getLogger("terramind.files")
 
 CHECK_SECONDS = 2.0  # age after which the caller checks by itself
 WATCH_SECONDS = 5.0  # background check period
-WATCHED_MAX_AGE = 60.0  # with the watcher on: an older check means it is stuck, so callers check by themselves again
+WATCHED_MAX_AGE = (
+    60.0  # with the watcher on: an older check means it is stuck, so callers check by themselves again
+)
 
 Signature = tuple[int, int]  # mtime (ns), size
 
@@ -120,7 +122,9 @@ def watch(warm: Callable[[], None]) -> Callable[[], None]:
                     warm()
                 due = False
                 _watching = True
-            except Exception:  # e.g. a file caught half-written: callers report it, the next round tries again
+            except (
+                Exception
+            ):  # e.g. a file caught half-written: callers report it, the next round tries again
                 log.warning("result files check failed", exc_info=True)
             stop.wait(WATCH_SECONDS)
 

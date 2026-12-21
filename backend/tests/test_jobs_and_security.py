@@ -24,7 +24,9 @@ def test_production_safety_refuses_default_secrets():
     s = Settings(env="production", secret_key="a" * 48, admin_password="change-me-admin")
     with pytest.raises(RuntimeError):
         s.check_production_safety()
-    Settings(env="production", secret_key="a" * 48, admin_password="strong-pass-123").check_production_safety()
+    Settings(
+        env="production", secret_key="a" * 48, admin_password="strong-pass-123"
+    ).check_production_safety()
 
 
 def test_job_queue_claim_and_failure_is_recorded(client, analyst_headers, monkeypatch):

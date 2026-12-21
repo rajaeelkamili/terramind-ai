@@ -22,14 +22,26 @@ def _scene(tmp_path, *, dn_offset, flag=None, baseline="05.10", meta=DECLARED, b
     for name, value in {**TRUE, "blue": blue, "scl": None}.items():
         dn = 5 if value is None else round(value * 10000) + dn_offset
         path = tmp_path / f"{name}.tif"
-        with rasterio.open(path, "w", driver="GTiff", dtype="uint16", count=1, width=40, height=40,
-                           crs=GRID.crs, transform=Affine(*GRID.transform), nodata=0) as dst:
+        with rasterio.open(
+            path,
+            "w",
+            driver="GTiff",
+            dtype="uint16",
+            count=1,
+            width=40,
+            height=40,
+            crs=GRID.crs,
+            transform=Affine(*GRID.transform),
+            nodata=0,
+        ) as dst:
             dst.write(np.full((40, 40), dn, dtype="uint16"), 1)
         assets[name] = str(path)
     props = {"s2:processing_baseline": baseline}
     if flag is not None:
         props["earthsearch:boa_offset_applied"] = flag
-    return StacItem("SCENE", "sentinel-2-l2a", "2024-04-01T11:00:00Z", [], props, assets, {b: meta for b in TRUE})
+    return StacItem(
+        "SCENE", "sentinel-2-l2a", "2024-04-01T11:00:00Z", [], props, assets, {b: meta for b in TRUE}
+    )
 
 
 def _red(item):
@@ -62,7 +74,9 @@ def test_old_baseline_has_no_offset_and_needs_no_probe(tmp_path, monkeypatch):
     monkeypatch.setattr(imagery, "scene_low_percentile", unexpected)
     meta = {"raster:bands": [{"scale": 1e-4, "offset": 0}]}
     for m in (meta, {}):
-        assert np.allclose(_red(_scene(tmp_path, dn_offset=0, flag=False, baseline="00.01", meta=m)), TRUE["red"], atol=1e-4)
+        assert np.allclose(
+            _red(_scene(tmp_path, dn_offset=0, flag=False, baseline="00.01", meta=m)), TRUE["red"], atol=1e-4
+        )
 
 
 @pytest.mark.parametrize(

@@ -55,7 +55,9 @@ class FirmsConnector(BaseConnector):
             raise ConnectorError(f"FIRMS CSV missing columns: {self.REQUIRED_COLS - set(df.columns)}")
         df["sensor"] = sensor
         df["acq_datetime"] = pd.to_datetime(
-            df["acq_date"] + " " + df["acq_time"].astype(int).astype(str).str.zfill(4), format="%Y-%m-%d %H%M", utc=True
+            df["acq_date"] + " " + df["acq_time"].astype(int).astype(str).str.zfill(4),
+            format="%Y-%m-%d %H%M",
+            utc=True,
         )
         df = df[df.latitude.between(-90, 90) & df.longitude.between(-180, 180)]
         return df
@@ -82,8 +84,14 @@ class FirmsConnector(BaseConnector):
         if not self.has_map_key():
             from .base import CredentialsRequired
 
-            raise CredentialsRequired("FIRMS archive requires FIRMS_MAP_KEY (free): see docs/datasets/README.md")
+            raise CredentialsRequired(
+                "FIRMS archive requires FIRMS_MAP_KEY (free): see docs/datasets/README.md"
+            )
         url = self.AREA_API.format(
-            key=os.environ["FIRMS_MAP_KEY"], source=source, bbox=",".join(map(str, bbox)), days=min(days, 10), date=date
+            key=os.environ["FIRMS_MAP_KEY"],
+            source=source,
+            bbox=",".join(map(str, bbox)),
+            days=min(days, 10),
+            date=date,
         )
         return self._parse(self.get(url).text, source)
