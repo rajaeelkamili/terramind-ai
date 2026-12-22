@@ -24,7 +24,7 @@ if [ -z "${AWS_TOOLS:-}" ]; then
   docker image inspect terramind/aws-tools:local >/dev/null 2>&1 ||
     docker build -t terramind/aws-tools:local - < "$R/infrastructure/devops/aws-tools.Dockerfile"
   # shellcheck disable=SC2046
-  exec docker run --rm -i $([ -t 0 ] && echo -t) -e AWS_TOOLS=1 -e TF_VAR_allowed_cidrs -e AWS_REGION \
+  exec docker run --rm -i $([ -t 0 ] && echo -t) -e AWS_TOOLS=1 -e TF_VAR_allowed_cidrs -e AWS_REGION -e TF_STATE_BUCKET \
     -v "$(cd "$R" && (pwd -W 2>/dev/null || pwd)):/repo" -v terramind-aws:/root -v /var/run/docker.sock:/var/run/docker.sock \
     -w /repo terramind/aws-tools:local sh infrastructure/devops/aws-demo.sh "$CMD" "$@"
 fi
@@ -67,9 +67,31 @@ remote() { # run a command on the server and show its output. $1: time limit in 
   aws ssm get-command-invocation --command-id "$cid" --instance-id "$ID" --query '[StandardOutputContent,StandardErrorContent]' --output text
   [ "$st" = Success ] || { echo "Server command: $st" >&2; exit 1; }
 }
+state_bucket() { # private, versioned bucket of the Terraform state, made once per account and region
+  aws s3api head-bucket --bucket "$STATE_BUCKET" >/dev/null 2>&1 && return
+  echo "Creating the bucket of the Terraform state: $STATE_BUCKET"
+  if [ "$AWS_REGION" = us-east-1 ]; then
+    aws s3api create-bucket --bucket "$STATE_BUCKET" >/dev/null
+  else
+    aws s3api create-bucket --bucket "$STATE_BUCKET" --create-bucket-configuration "LocationConstraint=$AWS_REGION" >/dev/null
+  fi
+  # new buckets already block public access and encrypt; versions keep every former state
+  aws s3api put-bucket-versioning --bucket "$STATE_BUCKET" --versioning-configuration Status=Enabled ||
+    echo "WARNING: versioning could not be turned on: only the last state is kept" >&2
+}
 tf_init() {
+  state_bucket
+  set -- -backend-config="bucket=$STATE_BUCKET" -backend-config="key=aws-demo/terraform.tfstate" \
+    -backend-config="region=$AWS_REGION" -backend-config=use_lockfile=true -backend-config=encrypt=true
+  # tests against a simulated AWS (AWS_ENDPOINT_URL, see test-aws-state.sh)
+  [ -z "${AWS_ENDPOINT_URL:-}" ] || set -- "$@" -backend-config=use_path_style=true
+  local_state=$R/infrastructure/terraform/aws-demo/terraform.tfstate
+  if [ -s "$local_state" ]; then # state of a former version of this script, kept on the PC: copied into the bucket once
+    $TF init -input=false -migrate-state -force-copy "$@"
+    mv "$local_state" "$local_state.copied-to-s3" && echo "State copied to s3://$STATE_BUCKET; the local copy is renamed"
+  fi
   n=0
-  until $TF init -input=false >/tmp/init.log 2>&1; do n=$((n + 1)); [ "$n" -lt 4 ] || { cat /tmp/init.log; exit 1; }; sleep 5; done
+  until $TF init -input=false -reconfigure "$@" >/tmp/init.log 2>&1; do n=$((n + 1)); [ "$n" -lt 4 ] || { cat /tmp/init.log; exit 1; }; sleep 5; done
   # the site is only open to this connection, unless terraform.tfvars says otherwise
   if [ -z "${TF_VAR_allowed_cidrs:-}" ]; then
     # shellcheck disable=SC2089,SC2090
@@ -91,6 +113,7 @@ login*) ;;
   case "$(aws sts get-caller-identity --query Arn --output text)" in
   *assumed-role/voclabs/*) export TF_VAR_existing_instance_profile=LabInstanceProfile TF_VAR_instance_type=t3.small ;;
   esac
+  STATE_BUCKET=${TF_STATE_BUCKET:-terramind-tfstate-$ACC-$AWS_REGION}
   ;;
 esac
 
@@ -207,6 +230,15 @@ down)
   $TF destroy
   if [ -n "${TF_VAR_existing_instance_profile:-}" ] && aws s3api head-bucket --bucket "$NAME-$ACC" >/dev/null 2>&1; then
     aws s3 rb --force "s3://$NAME-$ACC" >/dev/null && echo "Bucket removed"
+  fi
+  # nothing is left in the state: its bucket goes too, with every version
+  if [ -z "$($TF state list 2>/dev/null)" ]; then
+    while :; do
+      v=$(aws s3api list-object-versions --bucket "$STATE_BUCKET" --max-items 500 --output json \
+        --query '{Objects: [Versions, DeleteMarkers][][].{Key: Key, VersionId: VersionId}, Quiet: `true`}')
+      case "$v" in *'"Key"'*) aws s3api delete-objects --bucket "$STATE_BUCKET" --delete "$v" >/dev/null ;; *) break ;; esac
+    done
+    aws s3api delete-bucket --bucket "$STATE_BUCKET" && echo "Bucket of the Terraform state removed"
   fi
   ;;
 *) sed -n '2,14p' "$0"; exit 2 ;;

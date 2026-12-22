@@ -140,6 +140,8 @@ jobs:
             kubectl kustomize infrastructure/kubernetes/overlays/$o > /tmp/$o.yaml
             ./kubeconform -strict -summary -kubernetes-version 1.34.0 /tmp/$o.yaml
           done
+      - name: Terraform state in S3, with its lock, against a simulated AWS (Moto)
+        run: sh infrastructure/devops/test-aws-state.sh
 
   docker:
     name: Docker images build
