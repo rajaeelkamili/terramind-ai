@@ -26,7 +26,7 @@ What limits the risk:
 Considered and not done (22 Dec 2026): Jenkins agents in Kubernetes pods, images built with Kaniko or BuildKit
 rootless, no socket on the controller. It means rewriting every stage of a working pipeline, and Kaniko builds of the
 1.1 GB backend image need about 2 GB more memory than the PC has next to SonarQube and the three-node cluster. That is
-the target for a shared server: the EC2 Jenkins of `infrastructure/terraform/aws` and GitHub Actions already build
-without a Docker socket shared with other workloads.
+the target for a shared server. GitHub Actions, the other pipeline of the project, already builds in a new virtual
+machine for every run, thrown away afterwards.
 
 Remove this section when the local pipeline runs on Kubernetes agents.
