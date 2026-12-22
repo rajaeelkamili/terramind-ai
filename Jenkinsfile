@@ -259,6 +259,11 @@ KUST
   }
 
   post {
-    always { cleanWs(deleteDirs: true, notFailBuild: true) }
+    always {
+      script { // the PC's disk is small: keep the images of this build and of the previous one only
+        if (env.LOCAL_CLUSTER == 'true') sh 'sh infrastructure/devops/cleanup-images.sh "$IMAGE_TAG" || true'
+      }
+      cleanWs(deleteDirs: true, notFailBuild: true)
+    }
   }
 }
