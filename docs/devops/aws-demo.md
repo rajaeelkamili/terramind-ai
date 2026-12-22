@@ -96,8 +96,16 @@ partent alors du serveur AWS vers l'équipe. Testé dans un k3s local, pas encor
 sh infrastructure/devops/aws-demo.sh stop      # « start » le relance, avec une nouvelle adresse
 sh infrastructure/devops/aws-demo.sh down      # supprime tout, demande « yes »
 ```
-Ne pas effacer `infrastructure/terraform/aws-demo/terraform.tfstate` avant `down` : sans ce fichier, Terraform ne sait plus
-quoi supprimer. Après `down`, vérifier dans la console EC2 qu'il ne reste aucun serveur, puis supprimer la clé d'accès.
+L'état Terraform (la liste de ce qui a été créé) est rangé dans un bucket S3 privé et versionné du compte,
+`terramind-tfstate-<compte>-<région>`, que le script crée au premier usage. Un fichier verrou posé à côté
+(`use_lockfile`) empêche le PC et Jenkins de modifier l'infrastructure en même temps. Un ancien
+`terraform.tfstate` resté sur le PC est copié une fois dans le bucket, puis renommé en `terraform.tfstate.copied-to-s3`.
+`down` supprime d'abord les ressources, puis ce bucket une fois l'état vide. Après `down`, vérifier dans la console EC2
+qu'il ne reste aucun serveur, puis supprimer la clé d'accès.
+
+Test sans compte AWS, contre un AWS simulé (Moto) : `sh infrastructure/devops/test-aws-state.sh`. Le même test tourne
+dans la CI GitHub. Il vérifie la création du bucket, l'écriture de l'état, le refus d'une deuxième modification
+pendant le verrou, la copie d'un ancien état local et la suppression par `down`.
 
 ## Jenkins avec AWS
 
