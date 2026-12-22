@@ -3,9 +3,21 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: terramind
-resources: [../local]
+resources: [../local, frontend-pdb.yaml]
 patches:
   - target: { kind: Service, name: frontend }
     patch: |
       - { op: add, path: /spec/type, value: NodePort }
       - { op: add, path: /spec/ports/0/nodePort, value: 30080 }
+  # Two copies of the site, on two different nodes when possible: one node can stop without taking the site down.
+  # The API, the worker and the database stay together, on the node that holds their volume (local disks in kind).
+  - target: { kind: Deployment, name: frontend }
+    patch: |
+      - { op: replace, path: /spec/replicas, value: 2 }
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: ScheduleAnyway
+            labelSelector: { matchLabels: { app.kubernetes.io/name: frontend } }

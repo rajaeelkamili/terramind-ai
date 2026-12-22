@@ -32,8 +32,8 @@ PREV_REV=$($NS exec deploy/backend -- alembic -c database/alembic.ini current 2>
 echo "Database revision before the release: ${PREV_REV:-none}"
 MIGRATED=no
 
-stuck_pods() { # pods of this release that cannot start; prints "pod:reason ..."
-  $NS get pods -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.spec.containers[0].image}{" "}{.status.initContainerStatuses[*].state.waiting.reason}{" "}{.status.containerStatuses[*].state.waiting.reason}{"\n"}{end}' |
+stuck_pods() { # pods of this release that cannot start; prints "pod:reason ...". $1: optional label selector
+  $NS get pods ${1:+-l "$1"} -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.spec.containers[0].image}{" "}{.status.initContainerStatuses[*].state.waiting.reason}{" "}{.status.containerStatuses[*].state.waiting.reason}{"\n"}{end}' |
     awk -v tag=":$TAG" 'index($2, tag) { for (i = 3; i <= NF; i++) if ($i ~ /BackOff|^Err|CreateContainer|InvalidImageName/) print $1 ":" $i }' |
     paste -sd' ' -
 }
@@ -89,7 +89,8 @@ wait_job() { # the migration Job: complete, failed, or stuck
   while :; do
     [ "$($NS get job migrate -o jsonpath='{.status.succeeded}')" = 1 ] && return 0
     [ -n "$($NS get job migrate -o jsonpath='{.status.conditions[?(@.type=="Failed")].type}')" ] && rollback "migration failed"
-    s=$(stuck_pods); [ -z "$s" ] || rollback "a new pod cannot start: $s"
+    # only the migration pod here: the API and the worker may restart until the database is ready
+    s=$(stuck_pods app.kubernetes.io/name=migrate); [ -z "$s" ] || rollback "the migration cannot start: $s"
     [ $(( $(date +%s) - start )) -lt 600 ] || rollback "migration timed out"
     sleep 5
   done
@@ -108,6 +109,8 @@ wait_rollout() { # one deployment: ready, stuck, or too slow
 $NS delete job migrate migrate-down --ignore-not-found
 kubectl apply -k .release
 wait_job; MIGRATED=yes
+# Pods that crashed while waiting for the database get a fresh start, so that a crash from now on means a real fault.
+for p in $(stuck_pods | tr ' ' '\n' | cut -d: -f1 | sort -u); do $NS delete pod "$p" --wait=false; done
 echo "Database revision after the migration: $($NS logs job/migrate | tail -1)"
 for d in backend worker frontend; do wait_rollout "$d"; done
 curl -fsS --retry 10 --retry-delay 3 --retry-all-errors http://terramind-control-plane:30080/api/v1/health || rollback "smoke test"

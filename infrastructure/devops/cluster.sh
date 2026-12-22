@@ -1,5 +1,5 @@
 #!/bin/sh
-# Creates the local Kubernetes cluster, its secrets and its monitoring. Run inside the Jenkins container, which has the
+# Creates the local Kubernetes cluster (three nodes), its secrets and its monitoring. Run inside the Jenkins container, which has the
 # tools:   docker exec terramind-jenkins sh /repo/infrastructure/devops/cluster.sh
 # Idempotent. Remove everything with:   docker exec terramind-jenkins kind delete cluster --name terramind
 set -eu
@@ -14,7 +14,21 @@ for c in terramind-jenkins terramind-registry; do
   docker network inspect kind --format '{{range .Containers}}{{.Name}} {{end}}' | grep -qw "$c" || docker network connect kind "$c"
 done
 kind get kubeconfig --name terramind --internal > "$KUBECONFIG"
-docker exec terramind-control-plane sh -c 'mkdir -p /etc/containerd/certs.d/localhost:5001 && printf "[host.\"http://terramind-registry:5000\"]\n" > /etc/containerd/certs.d/localhost:5001/hosts.toml'
+for node in $(kind get nodes --name terramind); do # every node pulls the images from the local registry
+  docker exec "$node" sh -c 'mkdir -p /etc/containerd/certs.d/localhost:5001 && printf "[host.\"http://terramind-registry:5000\"]\n" > /etc/containerd/certs.d/localhost:5001/hosts.toml'
+done
+
+# Cluster DNS: Docker Desktop's DNS server sometimes stops answering after a restart, which made the pods unable to
+# find the database. CoreDNS gets public servers as a fallback (names inside the cluster are still answered locally).
+kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' > /tmp/Corefile
+if ! grep -q 'forward . /etc/resolv.conf 1.1.1.1' /tmp/Corefile; then
+  sed -i 's#forward . /etc/resolv.conf {#forward . /etc/resolv.conf 1.1.1.1 8.8.8.8 {#' /tmp/Corefile
+  kubectl -n kube-system create configmap coredns --from-file=Corefile=/tmp/Corefile --dry-run=client -o yaml | kubectl apply -f -
+  kubectl -n kube-system rollout restart deployment/coredns
+fi
+
+# Resource metrics (kubectl top, autoscaling of the API)
+kubectl apply -k "$R/infrastructure/kubernetes/metrics-server"
 
 # Application secrets: random, made once, only in the cluster
 kubectl apply -f "$R/infrastructure/kubernetes/base/namespace.yaml"
@@ -32,9 +46,9 @@ kubectl -n monitoring get secret grafana-admin >/dev/null 2>&1 ||
 M=$R/infrastructure/monitoring
 cm() { n=$1; shift; kubectl -n monitoring create configmap "$n" "$@" --dry-run=client -o yaml | kubectl apply -f -; }
 cm prometheus-rules --from-file="$M/prometheus/alerts.yml"
-cm grafana-datasources --from-file="$M/grafana/provisioning/datasources/prometheus.yml"
+cm grafana-datasources --from-file="$M/grafana/provisioning/datasources/prometheus.yml" --from-file="$R/infrastructure/kubernetes/monitoring/local/loki-datasource.yml"
 cm grafana-providers --from-file="$M/grafana/provisioning/dashboards/terramind.yml"
-cm grafana-dashboards --from-file="$M/grafana/dashboards/terramind-platform.json"
+cm grafana-dashboards --from-file="$M/grafana/dashboards/terramind-platform.json" --from-file="$R/infrastructure/kubernetes/monitoring/local/terramind-logs.json"
 sh "$R/infrastructure/devops/alert-email.sh"
 kubectl apply -k "$R/infrastructure/kubernetes/monitoring/local"
 echo "Cluster ready. Site http://localhost:8088 (after the first deployment), Grafana http://localhost:3001, Prometheus http://localhost:9091"

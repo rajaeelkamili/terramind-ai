@@ -2,7 +2,7 @@
 # The rules, data source and dashboard ConfigMaps are made from infrastructure/monitoring by devops/cluster.sh.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: [prometheus.yaml, alertmanager.yaml, grafana.yaml]
+resources: [prometheus.yaml, alertmanager.yaml, grafana.yaml, loki.yaml]
 transformers:
   # only where no namespace is set: the permission to list pods must stay in the application namespace
   - |-

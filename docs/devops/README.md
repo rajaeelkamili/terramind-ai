@@ -116,9 +116,11 @@ A much smaller version for an AWS Free plan account (one EC2 server with k3s, EC
 | Jenkins on EC2 | `terramind-jenkins` container, http://localhost:8090 |
 | SonarQube | container, http://localhost:9100 |
 | Amazon ECR | `terramind-registry` container, `localhost:5001` |
-| Amazon EKS | one-node Kubernetes cluster made by kind, site on http://localhost:8088 |
+| Amazon EKS | three-node Kubernetes cluster made by kind (one control plane, two workers), site on http://localhost:8088 |
 | RDS PostgreSQL | PostGIS StatefulSet in the cluster |
 | kube-prometheus-stack | Prometheus http://localhost:9091 and Grafana http://localhost:3001 in the cluster |
+| CloudWatch Logs | Loki and Alloy in the cluster: the logs of every application pod in Grafana (dashboard "TerraMind - logs") |
+| Metrics Server (EKS add-on) | metrics-server: `kubectl top` and the autoscaler of the API |
 
 ```bash
 sh infrastructure/devops/init-env.sh                                     # random passwords in infrastructure/devops/.env
@@ -143,7 +145,10 @@ Rules for migrations, so that this stays safe:
 - changes are made in two steps (expand, then contract): add the new column or table first, ship the code that uses it,
   and remove the old one only in a later release. The previous version of the code then still works if a release is
   rolled back.
-Needs about 6 GB of memory for Docker and 10 GB of disk. Jenkins controls Docker through its socket: local use only.
+The two copies of the site run on two different nodes. The API, the worker and the database follow their volumes, which
+are local disks in kind, so they are not spread: real high availability needs shared storage (EFS and RDS on AWS).
+`cluster.sh` also gives CoreDNS public servers as a fallback, because Docker Desktop's DNS server sometimes stops
+answering after a restart. Needs about 6 GB of memory for Docker and 12 GB of disk. Jenkins controls Docker through its socket: local use only.
 
 ## 7. Production checklist
 
