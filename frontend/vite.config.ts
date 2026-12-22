@@ -21,6 +21,7 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.{ts,tsx}'],
     css: false,
+    testTimeout: 30_000, // above the 10 s one wait may take (tests/setup.ts)
     // only with --coverage; paths in the report start at the repository root, where SonarQube reads it
     coverage: { provider: 'v8', include: ['src/**/*.{ts,tsx}'], reporter: ['text-summary', ['lcov', { projectRoot: '..' }]] },
   },

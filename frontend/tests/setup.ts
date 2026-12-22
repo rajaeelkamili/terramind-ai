@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
+
+// Jenkins shares its PC with the cluster: a slow render must not read as a broken page.
+configure({ asyncUtilTimeout: 10_000 })
 
 afterEach(() => cleanup())
 
