@@ -40,7 +40,7 @@ spec:
       containers:
         - name: migrate
           image: terramind/backend
-          command: ["alembic", "-c", "database/alembic.ini", "upgrade", "head"]
+          command: ["sh", "-c", "alembic -c database/alembic.ini upgrade head && alembic -c database/alembic.ini current"]
           envFrom: [{ configMapRef: { name: terramind-config } }, { secretRef: { name: terramind-secrets } }]
           securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           resources:
@@ -53,6 +53,7 @@ metadata:
   name: backend
 spec:
   replicas: 2
+  progressDeadlineSeconds: 240 # a stuck release is reported after 4 minutes, not 10
   strategy: { type: RollingUpdate, rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
   selector:
     matchLabels: { app.kubernetes.io/name: backend }
@@ -120,6 +121,7 @@ metadata:
   name: worker
 spec:
   replicas: 1
+  progressDeadlineSeconds: 240
   selector:
     matchLabels: { app.kubernetes.io/name: worker }
   template:
