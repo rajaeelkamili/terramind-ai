@@ -29,6 +29,10 @@ unclassified:
     installations: [{ name: sonarqube, serverUrl: "http://sonarqube:9000", credentialsId: sonar-token }]
 jobs:
   - script: |
+      // Builds from GitHub when TERRAMIND_REPO_URL is set (init-env.sh), else from the local clone mounted on /repo
+      def repoUrl = System.getenv('TERRAMIND_REPO_URL') ?: 'file:///repo'
+      def gitCredentials = System.getenv('TERRAMIND_GIT_CREDENTIALS') ?: '' // only for a private repository
+      def fromGitHub = repoUrl.startsWith('https://')
       // The small AWS server (aws-jenkins.sh) only publishes: the full pipeline needs SonarQube and the local cluster
       if (System.getenv('TERRAMIND_ON_AWS') != 'true') multibranchPipelineJob('terramind') {
         displayName('TerraMind AI')
@@ -37,8 +41,8 @@ jobs:
             source {
               git {
                 id('terramind')
-                remote(System.getenv('TERRAMIND_REPO_URL') ?: 'file:///repo')
-                credentialsId('github') // only needed for the GitHub URL: add it in Manage Jenkins > Credentials
+                remote(repoUrl)
+                if (gitCredentials) credentialsId(gitCredentials)
                 traits {
                   gitBranchDiscovery()
                   headWildcardFilter { includes('main demo-* feat/devops*'); excludes('') }
@@ -48,8 +52,12 @@ jobs:
           }
         }
         factory { workflowBranchProjectFactory { scriptPath('Jenkinsfile') } }
-        configure { // look for new commits every 2 minutes (a PC cannot receive GitHub webhooks)
-          it / 'triggers' / 'com.cloudbees.hudson.plugins.folder.computed.PeriodicFolderTrigger' { spec('H/2 * * * *'); interval('120000') }
+        // A push on GitHub reaches Jenkins at once through the smee.io relay (compose profile "webhook"); this regular
+        // check is the fallback: every 5 minutes on GitHub, every 2 minutes on the local clone.
+        configure {
+          it / 'triggers' / 'com.cloudbees.hudson.plugins.folder.computed.PeriodicFolderTrigger' {
+            spec(fromGitHub ? 'H/5 * * * *' : 'H/2 * * * *'); interval(fromGitHub ? '300000' : '120000')
+          }
         }
         orphanedItemStrategy { discardOldItems { numToKeep(5) } }
       }
@@ -60,7 +68,7 @@ jobs:
           cpsScm {
             scm {
               git {
-                remote { url(System.getenv('TERRAMIND_REPO_URL') ?: 'file:///repo'); credentials('github') }
+                remote { url(repoUrl); if (gitCredentials) credentials(gitCredentials) }
                 branch('*/main')
               }
             }

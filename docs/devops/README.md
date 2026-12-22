@@ -128,7 +128,20 @@ docker compose -f infrastructure/devops/compose.yml up -d --build
 docker exec terramind-jenkins sh /repo/infrastructure/devops/cluster.sh  # Git Bash: put MSYS_NO_PATHCONV=1 in front
 ```
 
-Jenkins looks at the local repository every 2 minutes and builds new commits of `main`, `demo-*` and `feat/devops*`. A
+Jenkins builds from GitHub: `init-env.sh` writes the https address of the `origin` remote to `.env` (a public
+repository needs no credential; for a private one, set `TERRAMIND_GIT_CREDENTIALS` to the id of a Jenkins credential).
+A push reaches Jenkins at once through a webhook: GitHub cannot reach a PC, so the free relay smee.io forwards it.
+
+```bash
+curl -s -o /dev/null -w '%{redirect_url}\n' https://smee.io/new   # a new channel; put it in .env as SMEE_URL=...
+gh api repos/OWNER/REPO/hooks -f name=web -f 'events[]=push' -f config[url]=<the channel> -f config[content_type]=json
+docker compose -f infrastructure/devops/compose.yml --profile webhook up -d smee
+```
+
+The relay calls `/git/notifyCommit`, which may only make Jenkins look for new commits (Jenkins is started with
+`NOTIFY_COMMIT_ACCESS_CONTROL=disabled-for-polling`): a forged call cannot start or change a build. Without the
+webhook, Jenkins checks GitHub every 5 minutes (every 2 minutes for the local clone, when no GitHub address is set).
+It builds new commits of `main`, `demo-*` and `feat/devops*`. A
 green build of `main` is pushed to the registry and rolled out; a failed rollout goes back to the previous version
 (`deploy.sh`). After the first deployment, `load-data.sh` copies the data of the PC into the cluster.
 
