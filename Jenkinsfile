@@ -83,7 +83,8 @@ pipeline {
           agent { docker { image 'python:3.12-slim'; reuseNode true; args '-e HOME=/tmp' } }
           steps {
             retry(3) { sh 'pip install -q pip-audit' }
-            sh '/tmp/.local/bin/pip-audit -r backend/requirements.txt'
+            // GHSA-rr9w-vmjp-9cg9: Pillow ImageMath, no fix yet and never called here (docs/security/accepted-risks.md)
+            sh '/tmp/.local/bin/pip-audit -r backend/requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9'
           }
         }
         stage('npm dependencies') {

@@ -90,7 +90,9 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install pip-audit
       - name: pip-audit
-        run: pip-audit -r backend/requirements.txt --progress-spinner off
+        # GHSA-rr9w-vmjp-9cg9 (Pillow ImageMath, published 22 Dec 2026): no fixed version yet, and TerraMind never calls
+        # ImageMath. Remove this exception once Pillow ships a fix (see docs/security/accepted-risks.md).
+        run: pip-audit -r backend/requirements.txt --progress-spinner off --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: npm audit (production deps)
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=high
