@@ -45,21 +45,21 @@ SQLite and in-process jobs are used automatically when no database URL is config
 
 **Tests**: `ruff check . && pytest` and `cd frontend && npm run lint && npx tsc -b && npx vitest run && npm run build`.
 
-## Build status (14 December 2026)
+## Build status (22 December 2026)
 
 | Check | Result |
 |---|---|
 | Python lint (ruff) | passes |
-| Python tests (data, AI, API, security) | 63 passed |
-| Frontend type-check, lint, unit tests, production build | pass (14 tests; lint 0 errors, 8 fast-refresh / hook warnings) |
+| Python tests (data, AI, API, security) | 134 passed, 1 skipped (neural fusion, needs PyTorch) |
+| Frontend type-check, lint, unit tests, production build | pass (139 tests; lint 0 errors) |
 | Alembic upgrade / downgrade on SQLite; API smoke test | pass |
 | `docker compose config` with `.env.example` | valid |
 | `docker compose up --build` — all 8 services healthy (PostGIS, Redis, API, worker, web, MLflow, Prometheus, Grafana) | pass — migrations applied on PostGIS 3.4, 12 region geometries stored, Prometheus scraping API + worker, Grafana dashboard provisioned, experiment runs mirrored to MLflow |
 | Technical audit — 41 API routes (94 checks), worker jobs, database, models, pages | pass after 10 fixes — see [docs/audit](docs/audit/README.md) |
-| CI workflow on GitHub (private repository) | pass — 6 jobs; SonarQube job skipped (no server configured) |
-| Terraform (AWS) `fmt` + `validate` | pass — **never applied** (no AWS account used) |
-| Kubernetes overlays rendered + kubeconform strict schema check | pass (local 22/22, aws 21/21) — not deployed to a cluster |
-| Jenkins pipeline | written, not run — no Jenkins server |
+| CI workflow on GitHub | pass on every pull request; its SonarQube job is skipped, the analysis runs in Jenkins |
+| Terraform (AWS) `fmt` + `validate` | pass — the full EKS version was never applied; a reduced version (one server with k3s) ran in an AWS lab |
+| Kubernetes overlays rendered + kubeconform strict schema check | pass — `overlays/local` is deployed on the kind cluster; `overlays/aws` was not |
+| Jenkins pipeline | runs on every push to `main`, up to the deployment on the local three-node Kubernetes cluster (kind) |
 
 Main result: on the Lake Iriqui 2024 case study, early-fusion XGBoost reaches PR-AUC 0.987 under 5 km spatial
 block CV (prevalence 0.029), but topography alone reaches 0.983, the historical modality adds nothing, and
