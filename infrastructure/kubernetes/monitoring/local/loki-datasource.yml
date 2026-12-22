@@ -1,0 +1,8 @@
+# Added to the Grafana data sources of the cluster only (devops/cluster.sh); the Docker Compose stack has no Loki.
+apiVersion: 1
+datasources:
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100

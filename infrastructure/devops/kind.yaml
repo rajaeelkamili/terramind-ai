@@ -1,4 +1,7 @@
-# One-node Kubernetes cluster in Docker. Images come from the local registry (see cluster.sh).
+# Three-node Kubernetes cluster in Docker: one control plane and two workers. The two copies of the site run on two
+# different nodes; the API, the worker and the database follow their volumes (local disks), so they are not spread.
+# Images come from the local registry (see cluster.sh). The ports are opened on the control plane; a NodePort answers
+# on every node, whichever node runs the pods.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: terramind
@@ -12,3 +15,5 @@ nodes:
       - { containerPort: 30080, hostPort: 8088, listenAddress: 127.0.0.1 } # the site
       - { containerPort: 30030, hostPort: 3001, listenAddress: 127.0.0.1 } # Grafana
       - { containerPort: 30090, hostPort: 9091, listenAddress: 127.0.0.1 } # Prometheus
+  - role: worker
+  - role: worker
