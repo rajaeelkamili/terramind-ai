@@ -49,9 +49,15 @@ services:
     depends_on: { sonar-init: { condition: service_completed_successfully } }
     environment:
       JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?run infrastructure/devops/init-env.sh first}
-      # the local repository by default; set an https GitHub URL (and the "github" credential) to build from GitHub
+      # the GitHub repository written by init-env.sh (public: no credential), else the local clone
       TERRAMIND_REPO_URL: ${TERRAMIND_REPO_URL:-file:///repo}
-      JAVA_OPTS: -Xmx640m -Djenkins.install.runSetupWizard=false -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true
+      # only for a private repository: id of a credential added in Manage Jenkins > Credentials
+      TERRAMIND_GIT_CREDENTIALS: ${TERRAMIND_GIT_CREDENTIALS:-}
+      # NOTIFY_COMMIT_ACCESS_CONTROL: the webhook (/git/notifyCommit) may only ask Jenkins to look for new commits of
+      # a repository it already builds; it cannot start or change a build by itself
+      JAVA_OPTS: >-
+        -Xmx640m -Djenkins.install.runSetupWizard=false -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true
+        -Dhudson.plugins.git.GitStatus.NOTIFY_COMMIT_ACCESS_CONTROL=disabled-for-polling
     # Building images and the kind cluster needs the Docker socket, i.e. full control of Docker: local use only,
     # and the UI listens on 127.0.0.1.
     group_add: ["0"]
@@ -62,6 +68,26 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     ports: ["127.0.0.1:8090:8080"]
     mem_limit: 2800m # the SonarQube scanner runs in this container, next to Jenkins
+    restart: unless-stopped
+
+  # GitHub cannot reach a PC: smee.io relays the push webhook of the repository to Jenkins. Started only with
+  #   docker compose -f infrastructure/devops/compose.yml --profile webhook up -d smee
+  # after setting SMEE_URL in .env (see docs/devops/README.md). Without it Jenkins still checks GitHub every 5 minutes.
+  smee:
+    profiles: [webhook]
+    image: node:22-alpine
+    container_name: terramind-smee
+    depends_on: [jenkins]
+    environment:
+      SMEE_URL: ${SMEE_URL:-}
+      TERRAMIND_REPO_URL: ${TERRAMIND_REPO_URL:-}
+    user: node
+    working_dir: /home/node
+    command:
+      - sh
+      - -c
+      - '[ -n "$$SMEE_URL" ] || { echo "set SMEE_URL in .env"; exit 1; }; exec npx --yes smee-client@5.0.0 --url "$$SMEE_URL" --target "http://jenkins:8080/git/notifyCommit?url=$$TERRAMIND_REPO_URL"'
+    mem_limit: 256m
     restart: unless-stopped
 
 volumes:
