@@ -27,6 +27,11 @@ if ! grep -q 'forward . /etc/resolv.conf 1.1.1.1' /tmp/Corefile; then
   kubectl -n kube-system rollout restart deployment/coredns
 fi
 
+# Cluster network: kindnet checks every new connection against the network policies. With kind's default limits
+# (100m CPU, 50Mi) it was throttled all the time, and pods could not reach the DNS or the database for minutes.
+kubectl -n kube-system set resources daemonset/kindnet -c kindnet-cni --requests=cpu=100m,memory=64Mi --limits=cpu=500m,memory=256Mi
+kubectl -n kube-system rollout status daemonset/kindnet --timeout=180s
+
 # Resource metrics (kubectl top, autoscaling of the API)
 kubectl apply -k "$R/infrastructure/kubernetes/metrics-server"
 
