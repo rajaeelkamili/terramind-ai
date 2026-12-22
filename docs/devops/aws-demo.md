@@ -41,7 +41,8 @@ sh infrastructure/devops/aws-demo.sh login-lab
 ```powershell
 Get-Clipboard | & "C:\Program Files\Git\bin\bash.exe" infrastructure/devops/aws-demo.sh login-lab
 ```
-3. Continuer à partir de `check`, puis `plan`, `up`, `deploy`, `data`.
+3. Continuer à partir de `check`, puis `plan`, `up`, `deploy`, `data`. `check` dit aussi, en 10 secondes, si le lab
+   permet Amazon EKS (nécessaire à l'architecture complète de `infrastructure/terraform/aws`).
 
 Le script reconnaît le lab : région `us-east-1`, serveur `t3.small` (2 Go, la plus grande taille permise), et
 le rôle `LabInstanceProfile` fourni par AWS, car un lab interdit de créer des rôles et des utilisateurs. Terraform gère alors
