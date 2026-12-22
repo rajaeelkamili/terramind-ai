@@ -129,6 +129,20 @@ docker exec terramind-jenkins sh /repo/infrastructure/devops/cluster.sh  # Git B
 Jenkins looks at the local repository every 2 minutes and builds new commits of `main`, `demo-*` and `feat/devops*`. A
 green build of `main` is pushed to the registry and rolled out; a failed rollout goes back to the previous version
 (`deploy.sh`). After the first deployment, `load-data.sh` copies the data of the PC into the cluster.
+
+**Rollback, tested on 22 December 2026.** `deploy.sh` stops a release as soon as one of its pods cannot start (crash
+loop, missing image, bad configuration) instead of waiting for the full timeout: a release whose site crashed was rolled
+back in 40 seconds (it took 7 minutes before). It also takes the database back: it notes the Alembic revision before the
+release and, on failure, runs `alembic downgrade` to it with the new image. Deployments carry `progressDeadlineSeconds`
+(4 minutes for the API and the worker, 2 for the site) as a second safety net.
+
+Rules for migrations, so that this stays safe:
+
+- every migration has a real `downgrade()`; `backend/tests/test_migrations.py` fails the build otherwise, and checks
+  that upgrade, downgrade and upgrade again all work;
+- changes are made in two steps (expand, then contract): add the new column or table first, ship the code that uses it,
+  and remove the old one only in a later release. The previous version of the code then still works if a release is
+  rolled back.
 Needs about 6 GB of memory for Docker and 10 GB of disk. Jenkins controls Docker through its socket: local use only.
 
 ## 7. Production checklist

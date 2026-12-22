@@ -4,6 +4,7 @@ metadata:
   name: frontend
 spec:
   replicas: 2
+  progressDeadlineSeconds: 120
   selector:
     matchLabels: { app.kubernetes.io/name: frontend }
   template:
