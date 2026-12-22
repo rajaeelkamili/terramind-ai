@@ -146,6 +146,12 @@ check)
   echo "Account $ACC, region $AWS_REGION"
   aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'length(Vpcs)' --output text | sed 's/^1$/Default network: ok/; s/^0$/Default network: MISSING/'
   aws ec2 describe-instance-types --filters Name=free-tier-eligible,Values=true --query 'sort(InstanceTypes[].InstanceType)' --output text | sed 's/^/Free-tier eligible servers: /'
+  # the full architecture (../terraform/aws) needs EKS: a lab that refuses even to list clusters cannot run it
+  if n=$(aws eks list-clusters --query 'length(clusters)' --output text 2>/dev/null); then
+    echo "Amazon EKS: readable ($n cluster(s)); creating one may still be refused"
+  else
+    echo "Amazon EKS: refused in this account"
+  fi
   ;;
 plan) tf_init; $TF plan -input=false ;;
 up)
