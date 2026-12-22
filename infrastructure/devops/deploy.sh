@@ -28,7 +28,18 @@ images:
 KUST
 
 # Database revision before this release (empty on the very first deployment).
-PREV_REV=$($NS exec deploy/backend -- alembic -c database/alembic.ini current 2>/dev/null | awk 'NR==1{print $1}' || true)
+# If the API already runs but the database cannot be read, stop here: nothing has changed yet,
+# and a rollback without the old revision could not take the database back.
+PREV_REV=
+if $NS get deployment backend >/dev/null 2>&1; then
+  for try in 1 2 3 4 5 6; do
+    if out=$($NS exec deploy/backend -- alembic -c database/alembic.ini current 2>/dev/null); then
+      PREV_REV=$(printf '%s\n' "$out" | awk 'NR==1{print $1}'); break
+    fi
+    [ "$try" -lt 6 ] || { echo "The database cannot be read from the cluster: nothing deployed, try again later"; exit 1; }
+    echo "Database not reachable yet (try $try of 6), waiting 20 s"; sleep 20
+  done
+fi
 echo "Database revision before the release: ${PREV_REV:-none}"
 MIGRATED=no
 
@@ -42,7 +53,11 @@ downgrade() { # back to the revision of the previous release, run with the new i
   [ -n "$PREV_REV" ] || return 0
   if [ "$MIGRATED" != yes ]; then # the release failed elsewhere while the migration was still running: let it end
     $NS wait --for=condition=complete job/migrate --timeout=300s >/dev/null 2>&1 || true
-    [ "$($NS get job migrate -o jsonpath='{.status.succeeded}' 2>/dev/null)" = 1 ] || return 0
+    if [ "$($NS get job migrate -o jsonpath='{.status.succeeded}' 2>/dev/null)" != 1 ]; then
+      # still not done: stop it, so that it cannot change the database later under the old version
+      $NS delete job migrate --ignore-not-found --wait=true
+      return 0
+    fi
   fi
   echo "Taking the database back to revision $PREV_REV"
   $NS delete job migrate-down --ignore-not-found
